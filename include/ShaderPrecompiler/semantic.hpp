@@ -72,6 +72,10 @@ namespace shader_precompiler {
 			(*currentVariables).push_back(v);
 		}
 
+        inline auto addVariable(Variable&& v) {
+            (*currentVariables).push_back(v);
+        }
+
 		void visit(shader_precompiler::ast::nodes::CodeBlock& node) override;
 		void visit(shader_precompiler::ast::nodes::Identifier& node) override;
 		void visit(shader_precompiler::ast::nodes::Return& node) override;

@@ -2,6 +2,7 @@
 #include <iostream>
 #include <string>
 #include <sstream>
+#include <ranges>
 
 #include <argparse/argparse.hpp>
 
@@ -15,7 +16,7 @@
 #include "to_glsl.hpp"
 #include "to_gles.hpp"
 
-#define SHADER_LANGUAGES_VALUES_STRINGS "GLSL", "GLES"
+constexpr std::array<std::string, 2> SHADER_LANGUAGES_VALUES_STRINGS { "GLSL", "GLES" };
 
 void createArgumentApi(argparse::ArgumentParser& program) {
 	program.add_argument("--no_fail", "-nf").flag();
@@ -24,18 +25,19 @@ void createArgumentApi(argparse::ArgumentParser& program) {
 	input.add_argument("--code", "-c").help("Input by input arg");
 	input.add_argument("--std_cin", "-stdin").help("Input by std::cin").flag();
 
-	std::string shader_langs[]{ SHADER_LANGUAGES_VALUES_STRINGS };
 
-	std::string list;
-	for (const auto& s : shader_langs)
-	{
-		list += ", " + s;
-	}
+	std::string list = SHADER_LANGUAGES_VALUES_STRINGS
+		| std::views::transform([](const std::string& s) {return ", " + s; })
+		| std::views::join
+		| std::ranges::to<std::string>();
 
-	program.add_argument("--out_language", "-ol")
+	auto outLang = program.add_argument("--out_language", "-ol")
 		.help("what shader language to use to output the result. One of" + list)
-		.required()
-		.choices(SHADER_LANGUAGES_VALUES_STRINGS);
+		.required();
+	for (auto& i : SHADER_LANGUAGES_VALUES_STRINGS)
+	{
+		outLang.add_choice(i);
+	}
 
 	auto& output = program.add_mutually_exclusive_group();
 	output.add_argument("--output_file", "-of").help("Output by writing file");
@@ -47,7 +49,9 @@ void createArgumentApi(argparse::ArgumentParser& program) {
 		.append();
 }
 
-void collectInputCode(const argparse::ArgumentParser& program, std::function<void(std::istream&, std::filesystem::path)> workWithStream) {
+template<typename Callable>
+	requires std::is_invocable_v<Callable, std::istream&, std::filesystem::path>
+void collectInputCode(const argparse::ArgumentParser& program, Callable workWithStream) {
 
 	// Collect Input Code
 	if (auto file_name = program.present<std::string>("--input_file")) {
@@ -57,15 +61,15 @@ void collectInputCode(const argparse::ArgumentParser& program, std::function<voi
 			std::cerr << "Failed to open file: " << *file_name << std::endl;
 			std::exit(EXIT_FAILURE);
 		}
-		workWithStream(file, std::filesystem::path(*file_name));
+		std::invoke(workWithStream, file, std::filesystem::path(*file_name));
 
 	}
 	else if (program.get<bool>("--std_cin") == true) {
-		workWithStream(std::cin, std::filesystem::path());
+		std::invoke(workWithStream, std::cin, std::filesystem::path());
 	}
 	else if (auto code_arg = program.present<std::string>("--code")) {
 		std::istringstream str(*code_arg);
-		workWithStream(str, std::filesystem::path());
+		std::invoke(workWithStream, str, std::filesystem::path());
 	}
 	else {
 		std::cerr << "Failed to get input_code" << std::endl;
@@ -132,23 +136,25 @@ shader_precompiler::ShaderLanguages getShaderLanguage(const argparse::ArgumentPa
 		std::exit(EXIT_FAILURE);
 	}
 
-	std::string shader_langs[]{ SHADER_LANGUAGES_VALUES_STRINGS };
-	auto result = std::find(begin(shader_langs), end(shader_langs), arg);
+	auto result = std::find(begin(SHADER_LANGUAGES_VALUES_STRINGS), end(SHADER_LANGUAGES_VALUES_STRINGS), arg);
 
-	if (result == end(shader_langs))
+	if (result == end(SHADER_LANGUAGES_VALUES_STRINGS))
 	{
 		std::cerr << "Value not found" << std::endl;
 		std::exit(EXIT_FAILURE);
 	}
-	else
-		shl = (shader_precompiler::ShaderLanguages)(result - begin(shader_langs));
+	else {
+		shl = (shader_precompiler::ShaderLanguages)(result - begin(SHADER_LANGUAGES_VALUES_STRINGS));
+	}
 
 	return shl;
 }
 
-void outputResult(const argparse::ArgumentParser& program, std::function<void(std::ostream&)> workWithStream) {
+template<typename Callable>
+requires std::is_invocable_v<Callable, std::ostream&>
+void outputResult(const argparse::ArgumentParser& program, Callable workWithStream) {
 	if (program.get<bool>("--std_cout") == true) {
-		workWithStream(std::cout);
+		std::invoke(workWithStream, std::cout);
 	}
 	else {
 		std::string file_name = program.present<std::string>("--output_file")
@@ -161,7 +167,7 @@ void outputResult(const argparse::ArgumentParser& program, std::function<void(st
 
 		if (out.is_open())
 		{
-			workWithStream(out);
+			std::invoke(workWithStream, out);
 		}
 
 		out.close();
