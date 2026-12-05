@@ -26,6 +26,9 @@ namespace shader_precompiler {
 		{
 			return toString();
 		}
+
+		bool operator==(const Location& token) const = default;
+		bool operator!=(const Location& token) const = default;
 	};
 
 
