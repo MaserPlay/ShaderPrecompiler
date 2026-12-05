@@ -273,7 +273,11 @@ namespace shader_precompiler::ast {
 				INDEX, // []
 				EQUALS, // =
 				IS_EQUALS, // ==
-				MORE, // ==
+				NOT_IS_EQUALS, // !=
+				MORE, // >
+				MORE_OR_IS_EQUALS, // >=
+				LESS, // <
+				LESS_OR_IS_EQUALS, // <=
 				ADD_EQUALS, // +=
 				MULTIPLY_EQUALS, // *=
 				SUBTRACT_EQUALS, // -=
@@ -293,7 +297,11 @@ namespace shader_precompiler::ast {
 				case Type::INDEX:    return "[]";
 				case Type::EQUALS:    return "=";
 				case Type::IS_EQUALS:    return "==";
-				case Type::MORE:    return "==";
+				case Type::MORE:    return ">";
+				case Type::MORE_OR_IS_EQUALS:    return ">=";
+				case Type::LESS_OR_IS_EQUALS:    return "<=";
+				case Type::LESS:    return "<";
+				case Type::NOT_IS_EQUALS:    return "!=";
 				case Type::ADD_EQUALS:    return "+=";
 				case Type::MULTIPLY_EQUALS:    return "*=";
 				case Type::SUBTRACT_EQUALS:    return "-=";
@@ -430,7 +438,8 @@ namespace shader_precompiler::ast {
 
 		struct NumberExpr : Node {
 			float value;
-			NumberExpr(float v) : value(v) {}
+			bool floating;
+			NumberExpr(float v, bool floating = true) : value(v), floating(floating) {}
 			std::string toDebugString(std::size_t nesting) const override {
 				return ident(nesting) + std::to_string(value);
 			}
@@ -445,6 +454,35 @@ namespace shader_precompiler::ast {
 				return false;
 			}
 		};
+	};
+
+	struct OperatorInfo {
+		std::string_view   symbol;
+		short              precedence;
+		shader_precompiler::ast::nodes::Operator::Type type;
+	};
+
+	inline constexpr OperatorInfo operatorsInfo[] = {
+			{ ".",  5, shader_precompiler::ast::nodes::Operator::Type::MEMBER   },
+
+			{ "*",  4, shader_precompiler::ast::nodes::Operator::Type::MULTIPLY },
+			{ "/",  4, shader_precompiler::ast::nodes::Operator::Type::DIVIDE   },
+
+			{ "+",  3, shader_precompiler::ast::nodes::Operator::Type::ADD      },
+			{ "-",  3, shader_precompiler::ast::nodes::Operator::Type::SUBTRACT },
+
+			{ "=",  1, shader_precompiler::ast::nodes::Operator::Type::EQUALS },
+			{ "+=",  1, shader_precompiler::ast::nodes::Operator::Type::ADD_EQUALS },
+			{ "-=",  1, shader_precompiler::ast::nodes::Operator::Type::SUBTRACT_EQUALS },
+			{ "/=",  1, shader_precompiler::ast::nodes::Operator::Type::DIVIDE_EQUALS },
+			{ "*=",  1, shader_precompiler::ast::nodes::Operator::Type::MULTIPLY_EQUALS },
+
+			{ "==",  2, shader_precompiler::ast::nodes::Operator::Type::IS_EQUALS },
+			{ ">",  2, shader_precompiler::ast::nodes::Operator::Type::MORE },
+			{ ">=",  2, shader_precompiler::ast::nodes::Operator::Type::MORE_OR_IS_EQUALS },
+			{ "<",  2, shader_precompiler::ast::nodes::Operator::Type::LESS },
+			{ "<=",  2, shader_precompiler::ast::nodes::Operator::Type::LESS_OR_IS_EQUALS },
+			{ "!=",  2, shader_precompiler::ast::nodes::Operator::Type::NOT_IS_EQUALS },
 	};
 
 	inline bool haveAttribute(std::vector<std::unique_ptr<nodes::Attribute>>& attributes, std::string name) {

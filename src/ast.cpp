@@ -41,30 +41,10 @@ static bool isSingle(shader_precompiler::lexer::Token::Type t) {
 		t == shader_precompiler::lexer::Token::Type::String;
 }
 
-struct OperatorInfo {
-	std::string_view   symbol;
-	short              precedence;
-	shader_precompiler::ast::nodes::Operator::Type type;
-};
-
 static constexpr short k_index_precedence = 6;
-static constexpr OperatorInfo k_operators[] = {
-	{ ".",  5, shader_precompiler::ast::nodes::Operator::Type::MEMBER   },
-	{ "*",  4, shader_precompiler::ast::nodes::Operator::Type::MULTIPLY },
-	{ "/",  4, shader_precompiler::ast::nodes::Operator::Type::DIVIDE   },
-	{ "+",  3, shader_precompiler::ast::nodes::Operator::Type::ADD      },
-	{ "-",  3, shader_precompiler::ast::nodes::Operator::Type::SUBTRACT },
-	{ "=",  0, shader_precompiler::ast::nodes::Operator::Type::EQUALS },
-	{ "+=",  0, shader_precompiler::ast::nodes::Operator::Type::ADD_EQUALS },
-	{ "-=",  0, shader_precompiler::ast::nodes::Operator::Type::SUBTRACT_EQUALS },
-	{ "/=",  0, shader_precompiler::ast::nodes::Operator::Type::DIVIDE_EQUALS },
-	{ "*=",  0, shader_precompiler::ast::nodes::Operator::Type::MULTIPLY_EQUALS },
-	{ "==",  0, shader_precompiler::ast::nodes::Operator::Type::IS_EQUALS },
-	{ ">",  0, shader_precompiler::ast::nodes::Operator::Type::MORE },
-};
 
-static std::optional<OperatorInfo> operatorTypeFromToken(const std::string& text) {
-	for (const auto& info : k_operators) {
+static std::optional<shader_precompiler::ast::OperatorInfo> operatorTypeFromToken(const std::string& text) {
+	for (const auto& info : shader_precompiler::ast::operatorsInfo) {
 		if (info.symbol == text)
 			return info;
 	}
@@ -140,7 +120,7 @@ std::unique_ptr<shader_precompiler::ast::nodes::Node> shader_precompiler::ast::A
 		if (token->type == shader_precompiler::lexer::Token::Type::Number) {
 			ret = std::make_unique<
 				shader_precompiler::ast::nodes::NumberExpr
-			>(std::stof(token->text));
+			>(std::stof(token->text), token->text.find('.') != std::string::npos);
 			ret->location = token->location;
 		}
 		else {
@@ -167,13 +147,16 @@ std::unique_ptr<shader_precompiler::ast::nodes::Node> shader_precompiler::ast::A
 
 	if (!secondToken ||
 		secondToken->type != shader_precompiler::lexer::Token::Type::Identifier) {
-		if (secondToken) {
-			printError(shader_precompiler::Error::Level::INFO, shader_precompiler::Error::ErrorCodes::TYPE_ALONE, shader_precompiler::Error::makeStore(firstToken->toDebugString()), *secondToken);
+		// first уже съеден из потока — доразбираем его здесь как вызов функции
+	// или обычное выражение, а не теряем.
+		auto id = dynamic_unique_cast_ptr<shader_precompiler::ast::nodes::Identifier>(first);
+		if (id) {
+			if (auto call = parseFunctionCall(id)) {
+				return parseExpression(std::move(call));
+			}
+			return parseExpression(std::move(id));
 		}
-		else {
-			printError(shader_precompiler::Error::Level::INFO, shader_precompiler::Error::ErrorCodes::TYPE_ALONE, shader_precompiler::Error::makeStore(firstToken->toDebugString()), *firstToken);
-		}
-		return NULL;
+		return parseExpression(std::move(first));
 	}
 
 	auto second = parseSingle();
@@ -291,6 +274,12 @@ std::unique_ptr<shader_precompiler::ast::nodes::Node> shader_precompiler::ast::A
 	if (!(close &&
 		close->type == shader_precompiler::lexer::Token::Type::Symbol &&
 		close->text == ")")) {
+		if (close) {
+			printError(shader_precompiler::Error::Level::ERROR, shader_precompiler::Error::ErrorCodes::NO_CLOSE_BRACKET_TOKEN, shader_precompiler::Error::makeStore(), *close);
+		}
+		else {
+			printError(shader_precompiler::Error::Level::ERROR, shader_precompiler::Error::ErrorCodes::NO_CLOSE_BRACKET_TOKEN, shader_precompiler::Error::makeStore(), *open);
+		}
 	}
 	else {
 		from.get();
@@ -422,7 +411,7 @@ std::unique_ptr<shader_precompiler::ast::nodes::Node> shader_precompiler::ast::A
 			break;
 		}
 
-		auto first = parseExpression(parseSingle());
+		auto first = parseExpression(parsePrimary());
 
 		if (first != NULL)
 		{
@@ -504,7 +493,7 @@ std::unique_ptr<shader_precompiler::ast::nodes::Node> shader_precompiler::ast::A
 
 		left->location = op1->location;
 
-		auto op = op1->text;
+		auto& op = op1->text;
 
 		short prec = opInfo->precedence;
 
@@ -512,7 +501,7 @@ std::unique_ptr<shader_precompiler::ast::nodes::Node> shader_precompiler::ast::A
 
 		from.get();
 
-		auto right = parseExpression(parsePrimary(), prec + 2);
+		auto right = parseExpression(parsePrimary(), prec + 1);
 
 		auto operator_ = std::make_unique<shader_precompiler::ast::nodes::Operator>();
 
