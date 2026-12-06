@@ -34,9 +34,9 @@ TEST(AstTests, SimplyExpression) {
 			),
 			shader_precompiler::ast::nodes::Operator::Type::EQUALS,
 			std::make_unique<shader_precompiler::ast::nodes::Operator>(
-				std::make_unique< shader_precompiler::ast::nodes::NumberExpr>(2),
+				std::make_unique< shader_precompiler::ast::nodes::NumberExpr>(std::size_t(2)),
 				shader_precompiler::ast::nodes::Operator::Type::ADD,
-				std::make_unique< shader_precompiler::ast::nodes::NumberExpr>(2)
+				std::make_unique< shader_precompiler::ast::nodes::NumberExpr>(std::size_t(2))
 			)
 		)
 	);
@@ -55,12 +55,12 @@ TEST(AstTests, RightOperationOrderExpression) {
 			),
 			shader_precompiler::ast::nodes::Operator::Type::EQUALS,
 			std::make_unique<shader_precompiler::ast::nodes::Operator>(
-				std::make_unique< shader_precompiler::ast::nodes::NumberExpr>(2),
+				std::make_unique< shader_precompiler::ast::nodes::NumberExpr>(std::size_t(2)),
 				shader_precompiler::ast::nodes::Operator::Type::ADD,
 				std::make_unique<shader_precompiler::ast::nodes::Operator>(
-					std::make_unique< shader_precompiler::ast::nodes::NumberExpr>(2),
+					std::make_unique< shader_precompiler::ast::nodes::NumberExpr>(std::size_t(2)),
 					shader_precompiler::ast::nodes::Operator::Type::MULTIPLY,
-					std::make_unique< shader_precompiler::ast::nodes::NumberExpr>(2)
+					std::make_unique< shader_precompiler::ast::nodes::NumberExpr>(std::size_t(2))
 				)
 			)
 		)
@@ -141,16 +141,16 @@ TEST(AstTests, PlusFunc) {
 						std::make_unique<shader_precompiler::ast::nodes::FuncCall>(
 							std::make_unique< shader_precompiler::ast::nodes::Identifier>("plus"),
 							makeVector< shader_precompiler::ast::nodes::Node>(
-								std::make_unique< shader_precompiler::ast::nodes::NumberExpr>(2),
-								std::make_unique< shader_precompiler::ast::nodes::NumberExpr>(3)
+								std::make_unique< shader_precompiler::ast::nodes::NumberExpr>(std::size_t(2)),
+								std::make_unique< shader_precompiler::ast::nodes::NumberExpr>(std::size_t(3))
 							)
 						)
 					),
 					std::make_unique<shader_precompiler::ast::nodes::FuncCall>(
 						std::make_unique< shader_precompiler::ast::nodes::Identifier>("plus"),
 						makeVector< shader_precompiler::ast::nodes::Node>(
-							std::make_unique< shader_precompiler::ast::nodes::NumberExpr>(1),
-							std::make_unique< shader_precompiler::ast::nodes::NumberExpr>(2)
+							std::make_unique< shader_precompiler::ast::nodes::NumberExpr>(std::size_t(1)),
+							std::make_unique< shader_precompiler::ast::nodes::NumberExpr>(std::size_t(2))
 						)
 					)
 				)

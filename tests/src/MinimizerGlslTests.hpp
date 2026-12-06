@@ -6,15 +6,15 @@
 #include "semantic.hpp"
 #include "diagnostic_reporters.hpp"
 
-namespace tests::minimaser {
+namespace tests::minimaser_glsl {
 
-	using Params = std::string;
+	using Params = std::pair<std::string, shader_precompiler::Validator::ShaderType>;
 
 	class MinimazerGlslTest : public ::testing::TestWithParam<Params> {};
 
 	TEST_P(MinimazerGlslTest, IsCompilatable) {
 
-		const auto& code = GetParam();
+		const auto& [code, shaderType] = GetParam();
 
 		shader_precompiler::PrintDiagnostic pr(shader_precompiler::locales::Locales::ENGLISH);
 		shader_precompiler::CalcDiagnostic da(pr);
@@ -32,19 +32,21 @@ namespace tests::minimaser {
 		std::stringstream minmisatedCode;
 		shader_precompiler::GlslVisitor glsl(min, da, minmisatedCode);
 
+		glsl.generate();
+
 		shader_precompiler::Validator validator(da);
 
-		ASSERT_TRUE(validator.checkShader(minmisatedCode, shader_precompiler::Validator::ShaderType::FRAGMENT));
+		ASSERT_TRUE(validator.checkShader(minmisatedCode, shaderType)) << ::testing::PrintToString(minmisatedCode.str());
 	}
 
 	INSTANTIATE_TEST_SUITE_P(
 		MinimizerGlsl,
 		MinimazerGlslTest,
 		testing::Values(
-			"int ofpdsayuasdoahdsa = 1; void dosihaa8ysdgayd8s(){ofpdsayuasdoahdsa = 10100101;} void main(){dosihaa8ysdgayd8s()}",
-			"[[__minimazer_skip]] int ofpdsayuasdoahdsa = 1; [[__minimazer_skip]] void dosihaa8ysdgayd8s(){ofpdsayuasdoahdsa = 10100101;} void main(){dosihaa8ysdgayd8s(); ofpdsayuasdoahdsa = 38658243;}",
-			"int a = 1;void main(){}",
-			"[[__glsl_in]] int a;[[__glsl_out]] int b;[[__glsl_uniform]] int c;[[__glsl_layout_in(0)]] int ausyadgt8asd87ads;void main(){}"
+			Params("int ofpdsayuasdoahdsa = 1; void dosihaa8ysdgayd8s(){ofpdsayuasdoahdsa = 10100101;} void main(){dosihaa8ysdgayd8s();}", shader_precompiler::Validator::ShaderType::FRAGMENT),
+			Params("[[__minimazer_skip]] int ofpdsayuasdoahdsa = 1; [[__minimazer_skip]] void dosihaa8ysdgayd8s(){ofpdsayuasdoahdsa = 10100101;} void main(){dosihaa8ysdgayd8s(); ofpdsayuasdoahdsa = 38658243;}", shader_precompiler::Validator::ShaderType::FRAGMENT),
+			Params("int a = 1;void main(){}", shader_precompiler::Validator::ShaderType::FRAGMENT),
+			Params("[[__glsl_in]] int a;[[__glsl_out]] int b;[[__glsl_uniform]] int c;[[__glsl_layout_in(0)]] int ausyadgt8asd87ads;void main(){}", shader_precompiler::Validator::ShaderType::VERTEX)
 			)
 	);
 };

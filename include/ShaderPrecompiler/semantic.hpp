@@ -34,6 +34,7 @@ namespace shader_precompiler {
 		std::vector<Func> functions{};
 		std::vector<Type> types{};
 		std::vector<Variable>* currentVariables{};
+        std::vector<Variable> globalVariables{};
 
 		PRINT_ERROR_DEFINE(shader_precompiler::Error::Stage::SEMANTIC_AMALIZITER)
 
@@ -100,6 +101,16 @@ namespace shader_precompiler {
 
 			(types.push_back(args), ...);
 		}
+
+        template<typename... Args>
+        inline void addGlobalVariable(Args&&... args) {
+            static_assert(
+                ((std::is_convertible_v<Args, Variable>) && ...),
+                "All arguments must be variable"
+                );
+
+            (globalVariables.push_back(args), ...);
+        }
 
 		template<typename... Args>
 		inline auto addFunctions(Args&&... args) {

@@ -50,14 +50,14 @@ bool shader_precompiler::Validator::check(std::istream& vertex, std::istream& fr
 
     const auto* limits = GetDefaultResources();
 
-    bool isVertexOk = vert.parse(limits, 100, false, EShMsgDefault);
+    bool isVertexOk = vert.parse(limits, -1, false, EShMsgDefault);
     std::string_view vertLog = vert.getInfoLog();
 
     if (!vertLog.empty()) {
         printError(shader_precompiler::Error::Level::INFO, shader_precompiler::Error::ErrorCodes::VERTEX_LOG, Error::makeStore(vertLog));
     }
 
-    bool isFragmentOk = frag.parse(limits, 100, false, EShMsgDefault);
+    bool isFragmentOk = frag.parse(limits, -1, false, EShMsgDefault);
     std::string_view fragmentLog = frag.getInfoLog();
 
     if (!fragmentLog.empty()) {
@@ -89,7 +89,7 @@ bool shader_precompiler::Validator::checkShader(std::istream& code, ShaderType t
 
     const auto* limits = GetDefaultResources();
 
-    bool isOk = shader.parse(limits, 100, false, EShMsgDefault);
+    bool isOk = shader.parse(limits, -1, false, EShMsgDefault);
     std::string_view vertLog = shader.getInfoLog();
 
     if (!vertLog.empty()) {

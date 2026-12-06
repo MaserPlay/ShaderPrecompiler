@@ -1,32 +1,19 @@
 #include "lexer.hpp"
 
 #include <cctype>
+#include <ranges>
+#include <algorithm>
 
 bool isOperator(char sym) {
-	for (char this_char : "+-*/=%&^|!?<>.[]") {
-		if (sym == this_char) {
-			return true;
-		}
-	}
-	return false;
+	return std::ranges::any_of(std::string("+-*/=%&^|!?<>.[]"), [sym](const char& this_char) {return this_char == sym; });
 }
 
 bool isSymbol(char sym) {
-	for (char this_char : ";,(){}\"") {
-		if (sym == this_char) {
-			return true;
-		}
-	}
-	return false;
+	return std::ranges::any_of(std::string(";,(){}\""), [sym](const char& this_char) {return this_char == sym; });
 }
 
 bool isIdentifier(char sym) {
-	for (char this_char : "_$") {
-		if (sym == this_char) {
-			return true;
-		}
-	}
-	return std::isalpha(sym);
+	return std::ranges::any_of(std::string("_$"), [sym](const char& this_char) {return this_char == sym; }) || std::isalpha(sym);
 }
 
 std::optional<shader_precompiler::lexer::Token> shader_precompiler::lexer::LexerStream::next() {

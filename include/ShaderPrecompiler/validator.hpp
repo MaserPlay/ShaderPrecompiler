@@ -13,6 +13,12 @@ namespace shader_precompiler {
 		Validator(IDiagnosticReporter& reporter);
 		~Validator();
 
+		Validator(Validator&&) noexcept = default;
+		Validator(const Validator&) = delete;
+
+		Validator& operator=(Validator&&) noexcept = default;
+		Validator& operator=(const Validator&) = delete;
+
 		enum class ShaderType
 		{
 			VERTEX,

@@ -2,6 +2,7 @@
 
 #include <string>
 #include <type_traits>
+#include <variant>
 
 #include "lexer.hpp"
 #include "shader_precompiler.hpp"
@@ -437,12 +438,20 @@ namespace shader_precompiler::ast {
 		};
 
 		struct NumberExpr : Node {
-			float value;
-			bool floating;
-			NumberExpr(float v, bool floating = true) : value(v), floating(floating) {}
+			std::variant<float, std::size_t> value;
+			NumberExpr(float v) : value(v) {}
+			NumberExpr(std::size_t v) : value(v) {}
+
 			std::string toDebugString(std::size_t nesting) const override {
-				return ident(nesting) + std::to_string(value);
+				if (value.index() == 0) {
+					return ident(nesting) + std::to_string(std::get<0>(value));
+				}
+				if (value.index() == 1) {
+					return ident(nesting) + std::to_string(std::get<1>(value));
+				}
+				throw std::out_of_range("NumberExpr::toDebugString out_of_range");
 			}
+
 			void accept(VisitorBase& base) override {
 				base.visit(*this);
 			}
@@ -528,17 +537,29 @@ namespace shader_precompiler::ast {
 		shader_precompiler::lexer::BaseLexerStream& from;
 
 		std::unique_ptr<nodes::Node> parseExpression(std::unique_ptr<shader_precompiler::ast::nodes::Node> left, int minPrec = 0);
+		inline std::unique_ptr<nodes::Node> parseExpressionPeriodComma(std::unique_ptr<shader_precompiler::ast::nodes::Node> left, shader_precompiler::lexer::Token fallbackToken) {
+			auto expr = parseExpression(std::move(left), 0);
+			parsePeriodComma(fallbackToken);
+			return std::move(expr);
+		}
 		std::unique_ptr<nodes::Node> parseSingle();
-		std::unique_ptr<nodes::Return> parseReturn();
+		std::unique_ptr<nodes::Return> parseReturn(shader_precompiler::lexer::Token fallbackToken);
 		std::unique_ptr<nodes::Node> parsePrimary();
 		std::unique_ptr<nodes::Node> parseIfElse();
 		std::unique_ptr<nodes::Attribute> parseAttributes();
 		std::unique_ptr<nodes::Node> parseFunctionCall(std::unique_ptr<nodes::Identifier>& name);
 		std::unique_ptr<nodes::VariableInitialization> parseVariableInitialization(std::unique_ptr<shader_precompiler::ast::nodes::Node> first, std::unique_ptr<shader_precompiler::ast::nodes::Node> second, std::vector<std::unique_ptr<shader_precompiler::ast::nodes::Attribute>> attributes = {});
+		std::unique_ptr<nodes::VariableInitialization> parseVariableInitializationPeriodComma(shader_precompiler::lexer::Token fallbackToken, std::unique_ptr<shader_precompiler::ast::nodes::Node> first, std::unique_ptr<shader_precompiler::ast::nodes::Node> second, std::vector<std::unique_ptr<shader_precompiler::ast::nodes::Attribute>> attributes = {}) {
+			auto result = parseVariableInitialization(std::move(first), std::move(second), std::move(attributes));
+			parsePeriodComma(fallbackToken);
+			return std::move(result);
+		}
 		std::unique_ptr<nodes::Node> parseFunction(std::unique_ptr<shader_precompiler::ast::nodes::Node> first, std::unique_ptr<shader_precompiler::ast::nodes::Node> second, std::vector<std::unique_ptr<shader_precompiler::ast::nodes::Attribute>> attributes = {});
 		std::unique_ptr<nodes::Node> parseDeclaration(std::vector<std::unique_ptr<shader_precompiler::ast::nodes::Attribute>> attributes = {});
 		std::unique_ptr<nodes::Node> parseBrackets();
 		std::unique_ptr<nodes::CodeBlock> parseCodeBlock();
+
+		void parsePeriodComma(shader_precompiler::lexer::Token fallbackToken);
 
 		IDiagnosticReporter& reporter;
 

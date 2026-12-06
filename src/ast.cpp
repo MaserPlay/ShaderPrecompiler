@@ -7,7 +7,7 @@
 shader_precompiler::ast::TreeResult shader_precompiler::ast::AstParser::processTree() {
 	std::vector<std::unique_ptr<shader_precompiler::ast::nodes::Node>> base {};
 
-	while (auto first = from.peek()) {
+	while (auto next = from.peek()) {
 
 		std::vector<std::unique_ptr<shader_precompiler::ast::nodes::Attribute>> attributes = {};
 
@@ -18,21 +18,38 @@ shader_precompiler::ast::TreeResult shader_precompiler::ast::AstParser::processT
 		if (auto decl = parseDeclaration(std::move(attributes)))
 		{
 			base.push_back(std::move(decl));
-			continue;
-		}
-
-		if (auto stmt = parseExpression(parsePrimary()))
+		} else if (auto stmt = parseExpression(parsePrimary()))
 		{
 			base.push_back(std::move(stmt));
-			continue;
+			parsePeriodComma(*next);
 		}
-
-		printError(shader_precompiler::Error::Level::WARNING, shader_precompiler::Error::ErrorCodes::UNEXPECTED_START_TOKEN, shader_precompiler::Error::makeStore(first->toDebugString()), *first);
-		from.get();
-		continue;
+		else {
+			printError(shader_precompiler::Error::Level::WARNING, shader_precompiler::Error::ErrorCodes::UNEXPECTED_START_TOKEN, shader_precompiler::Error::makeStore(next->toDebugString()), *next);
+			from.get();
+		}
 	}
 
 	return base;
+}
+
+void shader_precompiler::ast::AstParser::parsePeriodComma(shader_precompiler::lexer::Token fallbackToken) {
+	auto period_comma = from.peek();
+	if (
+		period_comma &&
+		period_comma->type == shader_precompiler::lexer::Token::Type::Symbol &&
+		period_comma->text == ";"
+		)
+	{
+		from.get();
+	}
+	else {
+		if (period_comma) {
+			printError(shader_precompiler::Error::Level::WARNING, shader_precompiler::Error::ErrorCodes::MISSING_PERIOD_COMMA, shader_precompiler::Error::makeStore(), *period_comma);
+		}
+		else {
+			printError(shader_precompiler::Error::Level::WARNING, shader_precompiler::Error::ErrorCodes::MISSING_PERIOD_COMMA, shader_precompiler::Error::makeStore(), fallbackToken);
+		}
+	}
 }
 
 static bool isSingle(shader_precompiler::lexer::Token::Type t) {
@@ -75,11 +92,11 @@ std::unique_ptr<shader_precompiler::ast::nodes::CodeBlock> shader_precompiler::a
 		{
 			block->expressions.push_back(std::move(re));
 		}
-		else if (auto re = parseReturn())
+		else if (auto re = parseReturn(*next))
 		{
 			block->expressions.push_back(std::move(re));
 		}
-		else if (auto stmt = parseExpression(parsePrimary()))
+		else if (auto stmt = parseExpressionPeriodComma(parsePrimary(), *next))
 		{
 			block->expressions.push_back(std::move(stmt));
 		}
@@ -95,7 +112,7 @@ std::unique_ptr<shader_precompiler::ast::nodes::CodeBlock> shader_precompiler::a
 
 	return block;
 }
-std::unique_ptr<shader_precompiler::ast::nodes::Return> shader_precompiler::ast::AstParser::parseReturn() {
+std::unique_ptr<shader_precompiler::ast::nodes::Return> shader_precompiler::ast::AstParser::parseReturn(shader_precompiler::lexer::Token fallbackToken) {
 	auto token = from.peek();
 	if (!(token &&
 		token->type == shader_precompiler::lexer::Token::Type::Identifier &&
@@ -108,6 +125,8 @@ std::unique_ptr<shader_precompiler::ast::nodes::Return> shader_precompiler::ast:
 
 	return_->value = parseExpression(parsePrimary());
 
+	parsePeriodComma(fallbackToken);
+
 	return (return_);
 }
 std::unique_ptr<shader_precompiler::ast::nodes::Node> shader_precompiler::ast::AstParser::parseSingle() {
@@ -118,9 +137,16 @@ std::unique_ptr<shader_precompiler::ast::nodes::Node> shader_precompiler::ast::A
 		from.get();
 
 		if (token->type == shader_precompiler::lexer::Token::Type::Number) {
-			ret = std::make_unique<
-				shader_precompiler::ast::nodes::NumberExpr
-			>(std::stof(token->text), token->text.find('.') != std::string::npos);
+			if (token->text.find('.') != std::string::npos) { // hasDot
+				ret = std::make_unique<
+					shader_precompiler::ast::nodes::NumberExpr
+				>(std::stof(token->text));
+			}
+			else {
+				ret = std::make_unique<
+					shader_precompiler::ast::nodes::NumberExpr
+				>(std::size_t(std::stoull(token->text)));
+			}
 			ret->location = token->location;
 		}
 		else {
@@ -152,11 +178,11 @@ std::unique_ptr<shader_precompiler::ast::nodes::Node> shader_precompiler::ast::A
 		auto id = dynamic_unique_cast_ptr<shader_precompiler::ast::nodes::Identifier>(first);
 		if (id) {
 			if (auto call = parseFunctionCall(id)) {
-				return parseExpression(std::move(call));
+				return parseExpressionPeriodComma(std::move(call), *firstToken);
 			}
-			return parseExpression(std::move(id));
+			return parseExpressionPeriodComma(std::move(id), *firstToken);
 		}
-		return parseExpression(std::move(first));
+		return parseExpressionPeriodComma(std::move(first), *firstToken);
 	}
 
 	auto second = parseSingle();
@@ -165,7 +191,7 @@ std::unique_ptr<shader_precompiler::ast::nodes::Node> shader_precompiler::ast::A
 
 	if (!thirdToken ||
 		*thirdToken == shader_precompiler::lexer::Token(shader_precompiler::lexer::Token::Type::Symbol, ";")) {
-		return parseVariableInitialization(std::move(first), std::move(second), std::move(attributes));
+		return parseVariableInitializationPeriodComma(*thirdToken, std::move(first), std::move(second), std::move(attributes));
 	}
 
 	if (thirdToken->type == shader_precompiler::lexer::Token::Type::Symbol &&
@@ -173,7 +199,7 @@ std::unique_ptr<shader_precompiler::ast::nodes::Node> shader_precompiler::ast::A
 		return parseFunction(std::move(first), std::move(second), std::move(attributes));
 	}
 	else {
-		return parseExpression(parseVariableInitialization(std::move(first), std::move(second), std::move(attributes)));
+		return parseExpressionPeriodComma(parseVariableInitialization(std::move(first), std::move(second), std::move(attributes)), *thirdToken);
 	}
 }
 std::unique_ptr<shader_precompiler::ast::nodes::Node> shader_precompiler::ast::AstParser::parseFunction(std::unique_ptr<shader_precompiler::ast::nodes::Node> returnType, std::unique_ptr<shader_precompiler::ast::nodes::Node> name , std::vector<std::unique_ptr<shader_precompiler::ast::nodes::Attribute>> attributes) {
@@ -236,6 +262,7 @@ std::unique_ptr<shader_precompiler::ast::nodes::Node> shader_precompiler::ast::A
 	auto code = parseCodeBlock();
 
 	if (!code) {
+		parsePeriodComma(*bracketToken);
 		return funcDeclInit;
 	}
 

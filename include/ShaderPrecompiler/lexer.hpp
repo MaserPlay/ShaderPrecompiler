@@ -90,8 +90,12 @@ namespace shader_precompiler::lexer {
 
 			return typeString + "[\"" + text + "\" " + location.toString() + " ]";
 		}
-		bool operator==(const Token& token) const = default;
-		bool operator!=(const Token& token) const = default;
+		bool operator==(const Token& token) const {
+			return type == token.type && text == token.text;
+		}
+		bool operator!=(const Token& token) const {
+			return !(token == (*this));
+		}
 	};
 
 	class BaseLexerStream {

@@ -44,6 +44,10 @@ const std::map<shader_precompiler::Error::ErrorCodes, std::string> EN_MESSAGES
         "No closed bracket token"
     },
     {
+        shader_precompiler::Error::ErrorCodes::MISSING_PERIOD_COMMA,
+        "Missing period comma (;)"
+    },
+    {
         shader_precompiler::Error::ErrorCodes::TYPE_ALONE,
         "Type alone '{}'"
     },
@@ -85,6 +89,18 @@ const std::map<shader_precompiler::Error::ErrorCodes, std::string> EN_MESSAGES
     {
         shader_precompiler::Error::ErrorCodes::MULTIPLE_ATTRIBUTES,
         "Multiple conflicting attributes on the same declaration"
+    },
+    {
+        shader_precompiler::Error::ErrorCodes::VERTEX_LOG,
+        "Vertex log: {} "
+    },
+    {
+        shader_precompiler::Error::ErrorCodes::FRAGMENT_LOG,
+        "Fragment log: {}"
+    },
+    {
+        shader_precompiler::Error::ErrorCodes::PROGRAM_LOG,
+        "Programm link log: {}"
     },
 };
 

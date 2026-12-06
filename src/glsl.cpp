@@ -225,19 +225,25 @@ void shader_precompiler::GlslVisitor::visit(shader_precompiler::ast::nodes::Func
 void shader_precompiler::GlslVisitor::visit(shader_precompiler::ast::nodes::NumberExpr& node) {
 
 	char buf[32];
+	std::to_chars_result result;
 
-	auto [ptr, ec] = std::to_chars(
-		buf,
-		buf + sizeof(buf),
-		node.value,
-		std::chars_format::general);
-
-	std::string value(buf, ptr);
-
-	out << value;
-
-	if (node.floating && 
-		value.find('.') == std::string::npos) {
-		out << ".";
+	if (node.value.index() == 0) {
+		result = std::to_chars(
+			buf,
+			buf + sizeof(buf),
+			std::get<0>(node.value),
+			std::chars_format::general);
 	}
+	else if (node.value.index() == 1) {
+		result = std::to_chars(
+			buf,
+			buf + sizeof(buf),
+			std::get<1>(node.value));
+	}
+	else {
+		throw std::out_of_range("GlesVisitor::visit(shader_precompiler::ast::nodes::NumberExpr&) out_of_range");
+	}
+	auto [ptr, ec] = result;
+
+	out << std::string(buf, ptr);
 }

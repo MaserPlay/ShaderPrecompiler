@@ -4,7 +4,7 @@
 shader_precompiler::ast::TreeResult shader_precompiler::SemanticVisitor::processTree() {
     auto tree = from.processTree();
 
-    std::vector<shader_precompiler::SemanticVisitor::Variable> currentVariables{};
+    std::vector<shader_precompiler::SemanticVisitor::Variable> currentVariables = globalVariables;
 
     this->currentVariables = &currentVariables;
 
