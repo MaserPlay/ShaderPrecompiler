@@ -66,6 +66,11 @@ namespace shader_precompiler {
 			//GLSL
 			MULTIPLE_ATTRIBUTES = 5000,
 			LAYOUT_IN_INVALID_PARAMS,
+
+			//VALIDATOR
+			VERTEX_LOG = 6000,
+			FRAGMENT_LOG,
+			PROGRAM_LOG,
 		};
 
 		enum class Stage
@@ -75,7 +80,8 @@ namespace shader_precompiler {
 			AST,
 			MINIMAZER,
 			SEMANTIC_AMALIZITER,
-			GLSL
+			GLSL,
+			VALIDATOR
 		};
 		enum class Level {
 			INFO,
@@ -167,5 +173,17 @@ namespace shader_precompiler {
 		virtual ~IDiagnosticReporter() = default;
 
 		virtual void report(const Error& error) = 0;
+	};
+
+	class StageReporter {
+		IDiagnosticReporter& reporter;
+		Error::Stage stage;
+	protected:
+		StageReporter(IDiagnosticReporter& reporter, Error::Stage stage) : reporter(reporter), stage(stage) {}
+
+		inline void printError(shader_precompiler::Error::Level level, shader_precompiler::Error::ErrorCodes code, ::fmt::dynamic_format_arg_store<fmt::format_context> args, shader_precompiler::Location location = {}) {
+			reporter.report(shader_precompiler::Error{
+				level, stage, code, std::move(args), location });
+		}
 	};
 };

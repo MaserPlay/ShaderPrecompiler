@@ -12,6 +12,8 @@ set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 option(BUILD_TESTS "Build tests" OFF)
+option(BUILD_APP "Build APP" ON)
+option(INCLUDE_VALIDATOR "Include validator" ON)
 
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
@@ -35,23 +37,46 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(fmt)
 
+if(INCLUDE_VALIDATOR)
+	set(ENABLE_SPIRV OFF)
+	set(ENABLE_OPT OFF)
+	FetchContent_Declare(
+		glsllang
+		GIT_REPOSITORY	https://github.com/KhronosGroup/glslang.git
+		GIT_TAG 	d1af4663be4afac702c852479b233a93272165b9 #tag/16.7.0
+	)
+	FetchContent_MakeAvailable(glsllang)
+endif(INCLUDE_VALIDATOR)
+
 add_library(${PROJECT_NAME}Core STATIC
      
     "src/precompiler.cpp"
- "src/utils/string_utils.cpp" "src/lexer.cpp" "src/ast.cpp" "src/minimazer.cpp" "src/messages.cpp" "src/diagnostic_reporters.cpp" "src/semantic.cpp" "src/glsl.cpp" "src/gles.cpp")
+ "src/utils/string_utils.cpp" "src/lexer.cpp" "src/ast.cpp" "src/minimazer.cpp" "src/messages.cpp" "src/diagnostic_reporters.cpp" "src/semantic.cpp" "src/glsl.cpp" "src/gles.cpp" )
 
 add_library(${PROJECT_NAME}::Core ALIAS ${PROJECT_NAME}Core)
+
+if(INCLUDE_VALIDATOR)
+	add_library(${PROJECT_NAME}Validator STATIC "src/validator.cpp")
+	add_library(${PROJECT_NAME}::Validator ALIAS ${PROJECT_NAME}Validator)
+endif(INCLUDE_VALIDATOR)
 
 target_include_directories(${PROJECT_NAME}Core PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include/ShaderPrecompiler>
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
 )
 
-add_executable(${PROJECT_NAME} "src/main.cpp")
+if (BUILD_APP)
+	add_executable(${PROJECT_NAME} "src/main.cpp")
+endif(BUILD_APP)
 
 target_include_directories(${PROJECT_NAME} PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include/ShaderPrecompiler>
 )
+if (INCLUDE_VALIDATOR)
+	target_include_directories(${PROJECT_NAME}Validator PUBLIC
+		$<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include/ShaderPrecompiler>
+	)
+endif(INCLUDE_VALIDATOR)
 
 target_compile_definitions(${PROJECT_NAME} PUBLIC
     APPVERSION="${PROJECT_VERSION}"
@@ -59,7 +84,13 @@ target_compile_definitions(${PROJECT_NAME} PUBLIC
     APPAUTHOR="MaserPlay"
 )
 target_link_libraries(${PROJECT_NAME}Core PUBLIC fmt::fmt)
-target_link_libraries(${PROJECT_NAME} PUBLIC argparse ${PROJECT_NAME}::Core)
+if (BUILD_APP)
+	target_link_libraries(${PROJECT_NAME} PUBLIC argparse ${PROJECT_NAME}::Core)
+endif(BUILD_APP)
+
+if (INCLUDE_VALIDATOR)
+	target_link_libraries(${PROJECT_NAME}Validator PUBLIC ${PROJECT_NAME}::Core glslang::glslang glslang::glslang-default-resource-limits)
+endif(INCLUDE_VALIDATOR)
 
 if (BUILD_TESTS)
     add_subdirectory(tests)

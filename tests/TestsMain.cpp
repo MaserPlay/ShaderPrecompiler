@@ -2,5 +2,4 @@
 #include "src/PrecompilerTests.hpp"
 #include "src/AstTests.hpp"
 #include "src/SemanticTests.hpp"
-#include "src/MinimizerTests.hpp"
-#include "src/GlslTests.hpp"
+#include "src/MinimizerGlslTests.hpp"
