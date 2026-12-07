@@ -1,0 +1,30 @@
+name: ShaderPrecompiler tests
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Configure
+        run: >-
+          cmake -S . -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=Debug
+          -DBUILD_TESTS=ON
+
+      - name: Build tests
+        run: cmake --build build --target ShaderPrecompilerTests --parallel 2
+
+      - name: Run tests
+        run: ctest --test-dir build/tests --output-on-failure --no-tests=error
