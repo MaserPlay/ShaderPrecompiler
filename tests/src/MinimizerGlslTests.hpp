@@ -8,7 +8,7 @@
 
 namespace tests::minimaser_glsl {
 
-	using Params = std::pair<std::string, shader_precompiler::Validator::ShaderType>;
+	using Params = std::pair<std::string, shader_precompiler::ShaderType>;
 
 	class MinimazerGlslTest : public ::testing::TestWithParam<Params> {};
 
@@ -43,10 +43,10 @@ namespace tests::minimaser_glsl {
 		MinimizerGlsl,
 		MinimazerGlslTest,
 		testing::Values(
-			Params("int ofpdsayuasdoahdsa = 1; void dosihaa8ysdgayd8s(){ofpdsayuasdoahdsa = 10100101;} void main(){dosihaa8ysdgayd8s();}", shader_precompiler::Validator::ShaderType::FRAGMENT),
-			Params("[[__minimazer_skip]] int ofpdsayuasdoahdsa = 1; [[__minimazer_skip]] void dosihaa8ysdgayd8s(){ofpdsayuasdoahdsa = 10100101;} void main(){dosihaa8ysdgayd8s(); ofpdsayuasdoahdsa = 38658243;}", shader_precompiler::Validator::ShaderType::FRAGMENT),
-			Params("int a = 1;void main(){}", shader_precompiler::Validator::ShaderType::FRAGMENT),
-			Params("[[__glsl_in]] int a;[[__glsl_out]] int b;[[__glsl_uniform]] int c;[[__glsl_layout_in(0)]] int ausyadgt8asd87ads;void main(){}", shader_precompiler::Validator::ShaderType::VERTEX)
+			Params("int ofpdsayuasdoahdsa = 1; void dosihaa8ysdgayd8s(){ofpdsayuasdoahdsa = 10100101;} void main(){dosihaa8ysdgayd8s();}", shader_precompiler::ShaderType::FRAGMENT),
+			Params("[[__minimazer_skip]] int ofpdsayuasdoahdsa = 1; [[__minimazer_skip]] void dosihaa8ysdgayd8s(){ofpdsayuasdoahdsa = 10100101;} void main(){dosihaa8ysdgayd8s(); ofpdsayuasdoahdsa = 38658243;}", shader_precompiler::ShaderType::FRAGMENT),
+			Params("int a = 1;void main(){}", shader_precompiler::ShaderType::FRAGMENT),
+			Params("[[__glsl_in]] int a;[[__glsl_out]] int b;[[__glsl_uniform]] int c;[[__glsl_layout_in(0)]] int ausyadgt8asd87ads;void main(){}", shader_precompiler::ShaderType::VERTEX)
 			)
 	);
 };
