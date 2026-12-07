@@ -30,6 +30,15 @@
       }
     },
     {
+      "name": "x64-debug-no-validator",
+      "displayName": "x64 Debug No Validator",
+      "inherits": "x64-debug",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "INCLUDE_VALIDATOR": false
+      }
+    },
+    {
       "name": "x64-debug-tests",
       "displayName": "x64 Debug Tests",
       "inherits": "windows-base",
@@ -39,7 +48,7 @@
       },
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
-        "BUILD_TESTS":  true
+        "BUILD_TESTS": true
       }
     },
     {

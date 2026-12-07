@@ -15,13 +15,17 @@
 #include "semantic.hpp"
 #include "to_glsl.hpp"
 #include "to_gles.hpp"
-#include "validator.hpp"
 
+#if SHADER_PRECOMPILER_WITH_VALIDATOR
+	#include "validator.hpp"
+#endif // SHADER_PRECOMPILER_WITH_VALIDATOR
 using namespace shader_precompiler;
 
 enum CheckerType {
 	SEMANTIC,
-	GLSLANG
+#if SHADER_PRECOMPILER_WITH_VALIDATOR
+	GLSLANG,
+#endif // SHADER_PRECOMPILER_WITH_VALIDATOR
 };
 
 struct Arguments {
@@ -79,7 +83,10 @@ static void createArgumentApi(argparse::ArgumentParser& program) {
 	addEnumArgument<CheckerType>(
 		program.add_argument("--checker_type", "-ct")
 		.help("what checker are used: internal, SemanticVistor or external (from glslang). One of " + enumToEnumerate<CheckerType>())
+#if SHADER_PRECOMPILER_WITH_VALIDATOR
 		.default_value(magic_enum::enum_name(CheckerType::GLSLANG))
+#endif // SHADER_PRECOMPILER_WITH_VALIDATOR
+		.default_value(magic_enum::enum_name(CheckerType::SEMANTIC))
 	);
 
 	auto& output = program.add_mutually_exclusive_group();
@@ -149,17 +156,19 @@ template<class Visitor>
 requires std::is_base_of_v<ast::VisitorBase, Visitor>
 static void finalVisitor(ast::TreeResult from, IDiagnosticReporter & reporter, std::ostream & to, const Arguments& args)
 {
+#if SHADER_PRECOMPILER_WITH_VALIDATOR
 	if (args.checkerType == CheckerType::GLSLANG) {
 		std::stringstream codeStream;
 		Visitor glsl(std::move(from), reporter, codeStream);
 		Validator valid(reporter);
 		valid.checkShader(codeStream, args.shaderType);
 		to << codeStream.str();
+		return;
 	}
-	else {
-		Visitor glsl(std::move(from), reporter, to);
-		glsl.generate();
-	}
+#endif // SHADER_PRECOMPILER_WITH_VALIDATOR
+
+	Visitor glsl(std::move(from), reporter, to);
+	glsl.generate();
 };
 
 static void processAll(std::istream& in, std::ostream& out, std::filesystem::path currentPath, const Arguments& args) {

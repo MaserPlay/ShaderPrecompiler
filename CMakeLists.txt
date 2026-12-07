@@ -89,10 +89,14 @@ target_compile_definitions(${PROJECT_NAME} PUBLIC
     APPVERSION="${PROJECT_VERSION}"
     APPNAME="${PROJECT_NAME}"
     APPAUTHOR="MaserPlay"
+    SHADER_PRECOMPILER_WITH_VALIDATOR=$<BOOL:${INCLUDE_VALIDATOR}>
 )
 target_link_libraries(${PROJECT_NAME}Core PUBLIC fmt::fmt magic_enum::magic_enum)
 if (BUILD_APP)
-	target_link_libraries(${PROJECT_NAME} PUBLIC argparse ${PROJECT_NAME}::Core ${PROJECT_NAME}::Validator)
+	target_link_libraries(${PROJECT_NAME} PUBLIC argparse ${PROJECT_NAME}::Core)
+	if (INCLUDE_VALIDATOR)
+		target_link_libraries(${PROJECT_NAME} PUBLIC ${PROJECT_NAME}::Validator)
+	endif(INCLUDE_VALIDATOR)
 endif(BUILD_APP)
 
 if (INCLUDE_VALIDATOR)

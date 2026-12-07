@@ -1,0 +1,91 @@
+name: ShaderPrecompiler release builds
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.os.name }} / validator ${{ matrix.validator }}
+    runs-on: ${{ matrix.os.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - { name: linux-x64, runner: ubuntu-24.04, archive: tar.gz }
+          - { name: windows-x64, runner: windows-2025-vs2026, archive: zip }
+        validator: ['ON', 'OFF']
+    env:
+      ARCHIVE: ShaderPrecompiler-${{ matrix.os.name }}-validator-${{ matrix.validator }}.${{ matrix.os.archive }}
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Configure (Linux)
+        if: runner.os == 'Linux'
+        run: >-
+          cmake -S . -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_C_COMPILER=gcc-14 -DCMAKE_CXX_COMPILER=g++-14
+          -DBUILD_SHARED_LIBS=OFF -DINCLUDE_VALIDATOR=${{ matrix.validator }}
+
+      - name: Configure (Windows)
+        if: runner.os == 'Windows'
+        run: >-
+          cmake -S . -B build -G "Visual Studio 18 2026" -A x64
+          -DBUILD_SHARED_LIBS=OFF -DINCLUDE_VALIDATOR=${{ matrix.validator }}
+
+      - name: Build CLI
+        run: cmake --build build --config Release --target ShaderPrecompiler --parallel 2
+
+      - name: Archive CLI (Linux)
+        if: runner.os == 'Linux'
+        working-directory: build/bin/Release
+        run: tar -czf "$ARCHIVE" ShaderPrecompiler
+
+      - name: Archive CLI (Windows)
+        if: runner.os == 'Windows'
+        working-directory: build/bin/Release
+        run: cmake -E tar cf "$env:ARCHIVE" --format=zip ShaderPrecompiler.exe
+
+      - name: Upload CLI
+        uses: actions/upload-artifact@v7
+        with:
+          path: build/bin/Release/${{ env.ARCHIVE }}
+          archive: false
+          if-no-files-found: error
+
+  publish:
+    name: Attach archives to the release
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download CLI archives
+        uses: actions/download-artifact@v8
+        with:
+          pattern: ShaderPrecompiler-*
+          path: dist
+          merge-multiple: true
+          skip-decompress: true
+
+      - name: Upload release assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          shopt -s nullglob
+          archives=(dist/*.zip dist/*.tar.gz)
+          if [[ ${#archives[@]} -ne 4 ]]; then
+            echo "Expected four CLI archives, found ${#archives[@]}" >&2
+            exit 1
+          fi
+          gh release upload --repo "$GITHUB_REPOSITORY" -- "$RELEASE_TAG" "${archives[@]}"
