@@ -19,12 +19,6 @@ namespace shader_precompiler {
 		Validator& operator=(Validator&&) noexcept = default;
 		Validator& operator=(const Validator&) = delete;
 
-		enum class ShaderType
-		{
-			VERTEX,
-			FRAGMENT
-		};
-
 		// return : isSuccess
 		bool check(std::istream& vertex, std::istream& fragment);
 		bool checkShader(std::istream& code, ShaderType type);

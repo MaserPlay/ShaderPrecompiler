@@ -170,4 +170,10 @@ namespace shader_precompiler {
 				level, stage, code, std::move(args), location });
 		}
 	};
+
+	enum class ShaderType
+	{
+		VERTEX,
+		FRAGMENT
+	};
 };

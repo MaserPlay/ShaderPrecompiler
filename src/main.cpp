@@ -15,6 +15,23 @@
 #include "semantic.hpp"
 #include "to_glsl.hpp"
 #include "to_gles.hpp"
+#include "validator.hpp"
+
+using namespace shader_precompiler;
+
+enum CheckerType {
+	SEMANTIC,
+	GLSLANG
+};
+
+struct Arguments {
+	bool skipFail;
+	std::vector<std::string> includeDirectories;
+	std::filesystem::path currentPath;
+	ShaderLanguages shl;
+	CheckerType checkerType;
+	ShaderType shaderType;
+};
 
 template<typename E>
 	requires std::is_enum_v<E>
@@ -37,28 +54,38 @@ std::string enumToEnumerate() {
 		| std::ranges::to<std::string>();
 }
 
-void createArgumentApi(argparse::ArgumentParser& program) {
+static void createArgumentApi(argparse::ArgumentParser& program) {
 	program.add_argument("--no_fail", "-nf").flag();
 	auto& input = program.add_mutually_exclusive_group(true);
 	input.add_argument("--input_file", "-if").help("Input by reading file");
 	input.add_argument("--code", "-c").help("Input by input arg");
 	input.add_argument("--std_cin", "-stdin").help("Input by std::cin").flag();
+	input.add_argument("--include_dir", "-I")
+		.help("Add include search directory")
+		.append();
 
-
-	addEnumArgument<shader_precompiler::ShaderLanguages>(
+	addEnumArgument<ShaderLanguages>(
 		program.add_argument("--out_language", "-ol")
-		.help("what shader language to use to output the result. One of " + enumToEnumerate<shader_precompiler::ShaderLanguages>())
+		.help("what shader language to use to output the result. One of " + enumToEnumerate<ShaderLanguages>())
 		.required()
+	);
+
+	addEnumArgument<ShaderType>(
+		program.add_argument("--shader_type", "-st")
+		.help("what shader type. One of " + enumToEnumerate<ShaderType>())
+		.required()
+	);
+
+	addEnumArgument<CheckerType>(
+		program.add_argument("--checker_type", "-ct")
+		.help("what checker are used: internal, SemanticVistor or external (from glslang). One of " + enumToEnumerate<CheckerType>())
+		.default_value(magic_enum::enum_name(CheckerType::GLSLANG))
 	);
 
 	auto& output = program.add_mutually_exclusive_group();
 	output.add_argument("--output_file", "-of").help("Output by writing file");
 	output.add_argument("--std_cout", "-stdout").help("Output by std::cout").flag();
 
-	// Precompiler include api
-	program.add_argument("--include_dir", "-I")
-		.help("Add include search directory")
-		.append();
 }
 
 template<typename Callable>
@@ -90,56 +117,8 @@ void collectInputCode(const argparse::ArgumentParser& program, Callable workWith
 
 }
 
-static void processAll(std::istream& in, std::ostream& out, bool skipFail, std::vector<std::string> includeDirectories, std::filesystem::path currentPath, shader_precompiler::ShaderLanguages shl) {
-	shader_precompiler::precompiler::Context preContext{};
-
-	preContext.currentPath = currentPath;
-	for (const auto& dir : includeDirectories) {
-		preContext.includeDirectories.emplace_back(dir);
-	}
-
-	shader_precompiler::PrintDiagnostic prDa(shader_precompiler::locales::Locales::ENGLISH, std::cerr);
-
-	shader_precompiler::CalcDiagnostic calcDa(prDa);
-
-	shader_precompiler::lexer::LexerStream tokenStream(in, calcDa);
-
-	shader_precompiler::precompiler::OpenFileFactory preFact = 
-		[&calcDa](std::filesystem::path path) {
-		return shader_precompiler::precompiler::fileStreamOpenFile(path, 
-			[&calcDa](std::istream& in) {
-				return std::make_unique<shader_precompiler::lexer::LexerStream>(in, calcDa);
-			});
-		};
-	shader_precompiler::precompiler::PrecompilerLexerStream afterPreprocessor(tokenStream, calcDa, preFact, preContext);
-
-	shader_precompiler::ast::AstParser ast(afterPreprocessor, calcDa);
-
-	shader_precompiler::visitors::MinimazerVisitor min(ast, calcDa);
-    shader_precompiler::SemanticVisitor sem(min, calcDa);
-	sem.addShaderTypesFunctions();
-
-	auto tree = sem.processTree();
-	if (skipFail || calcDa.getErrorsCount(shader_precompiler::Error::Level::FATAL) == 0) {
-		switch (shl) {
-		case shader_precompiler::ShaderLanguages::GLSL: {
-			shader_precompiler::GlslVisitor glsl(std::move(tree), calcDa, out);
-			glsl.generate();
-			break;
-		}
-		case shader_precompiler::ShaderLanguages::GLES: {
-			shader_precompiler::GlesVisitor gles(std::move(tree), calcDa, out);
-			gles.generate();
-			break;
-		}
-		default:
-			throw std::out_of_range("main::processAll out_of_range");
-		}
-	}
-}
-
 template<typename Callable>
-requires std::is_invocable_v<Callable, std::ostream&>
+	requires std::is_invocable_v<Callable, std::ostream&>
 void outputResult(const argparse::ArgumentParser& program, Callable workWithStream) {
 	if (program.get<bool>("--std_cout") == true) {
 		std::invoke(workWithStream, std::cout);
@@ -166,6 +145,75 @@ void outputResult(const argparse::ArgumentParser& program, Callable workWithStre
 	}
 }
 
+template<class Visitor>
+requires std::is_base_of_v<ast::VisitorBase, Visitor>
+static void finalVisitor(ast::TreeResult from, IDiagnosticReporter & reporter, std::ostream & to, const Arguments& args)
+{
+	if (args.checkerType == CheckerType::GLSLANG) {
+		std::stringstream codeStream;
+		Visitor glsl(std::move(from), reporter, codeStream);
+		Validator valid(reporter);
+		valid.checkShader(codeStream, args.shaderType);
+		to << codeStream.str();
+	}
+	else {
+		Visitor glsl(std::move(from), reporter, to);
+		glsl.generate();
+	}
+};
+
+static void processAll(std::istream& in, std::ostream& out, std::filesystem::path currentPath, const Arguments& args) {
+	precompiler::Context preContext{};
+
+	preContext.currentPath = currentPath;
+	for (const auto& dir : args.includeDirectories) {
+		preContext.includeDirectories.emplace_back(dir);
+	}
+
+	PrintDiagnostic prDa(locales::Locales::ENGLISH, std::cerr);
+
+	CalcDiagnostic calcDa(prDa);
+
+	lexer::LexerStream tokenStream(in, calcDa);
+
+	precompiler::OpenFileFactory preFact = 
+		[&calcDa](std::filesystem::path path) {
+		return precompiler::fileStreamOpenFile(path, 
+			[&calcDa](std::istream& in) {
+				return std::make_unique<lexer::LexerStream>(in, calcDa);
+			});
+		};
+	precompiler::PrecompilerLexerStream afterPreprocessor(tokenStream, calcDa, preFact, preContext);
+
+	ast::AstParser ast(afterPreprocessor, calcDa);
+
+	visitors::MinimazerVisitor min(ast, calcDa);
+	ast::TreeResult tree;
+	if (args.checkerType == CheckerType::SEMANTIC) {
+		SemanticVisitor sem(min, calcDa);
+		sem.addShaderTypesFunctions();
+		tree = sem.processTree();
+	}
+	else {
+		tree = min.processTree();
+	}
+
+	if (args.skipFail || calcDa.getErrorsCount(Error::Level::FATAL) == 0) {
+
+		switch (args.shl) {
+		case ShaderLanguages::GLSL: {
+			finalVisitor<GlslVisitor>(std::move(tree), calcDa, out, args);
+			break;
+		}
+		case ShaderLanguages::GLES: {
+			finalVisitor<GlesVisitor>(std::move(tree), calcDa, out, args);
+			break;
+		}
+		default:
+			throw std::out_of_range("main::processAll out_of_range");
+		}
+	}
+}
 
 int main(int argc, char* argv[]) {
 	argparse::ArgumentParser program{ APPNAME, APPVERSION };
@@ -180,11 +228,19 @@ int main(int argc, char* argv[]) {
 		return EXIT_FAILURE;
 	}
 
-	collectInputCode(program, [&program](std::istream& in, std::filesystem::path inPath) {
+	const Arguments args{
+		.skipFail = program.is_used("-nf"),
+		.includeDirectories = program.get<std::vector<std::string>>("--include_dir"),
+		.shl = program.get<ShaderLanguages>("-ol"),
+		.checkerType = program.get<CheckerType>("-ct"),
+		.shaderType = program.get<ShaderType>("-st")
+	};
 
-		outputResult(program, [&in, &program, inPath](std::ostream& out) {
+	collectInputCode(program, [&program, &args](std::istream& in, std::filesystem::path inPath) {
 
-			processAll(in, out, program.is_used("-nf"), program.get<std::vector<std::string>>("--include_dir"), inPath, program.get<shader_precompiler::ShaderLanguages>("-ol"));
+		outputResult(program, [&in, &program, &args, inPath](std::ostream& out) {
+
+			processAll(in, out, inPath, args);
 
 			});
 		}

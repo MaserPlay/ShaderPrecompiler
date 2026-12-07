@@ -92,7 +92,7 @@ target_compile_definitions(${PROJECT_NAME} PUBLIC
 )
 target_link_libraries(${PROJECT_NAME}Core PUBLIC fmt::fmt magic_enum::magic_enum)
 if (BUILD_APP)
-	target_link_libraries(${PROJECT_NAME} PUBLIC argparse ${PROJECT_NAME}::Core)
+	target_link_libraries(${PROJECT_NAME} PUBLIC argparse ${PROJECT_NAME}::Core ${PROJECT_NAME}::Validator)
 endif(BUILD_APP)
 
 if (INCLUDE_VALIDATOR)
