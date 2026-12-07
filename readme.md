@@ -1,5 +1,22 @@
 # Argument api
 **You can get by `-h` argument**
+```
+Usage: ShaderPrecompiler [--help] [--version] [--no_fail] [[--input_file VAR]|[--code VAR]|[--std_cin]|[--include_dir VAR]...] --out_language VAR --shader_type VAR [--checker_type VAR] [[--output_file VAR]|[--std_cout]]
+
+Optional arguments:
+  -h, --help           shows help message and exits
+  -v, --version        prints version information and exits
+  -nf, --no_fail
+  -if, --input_file    Input by reading file
+  -c, --code           Input by input arg
+  -stdin, --std_cin    Input by std::cin
+  -I, --include_dir    Add include search directory [may be repeated]
+  -ol, --out_language  what shader language to use to output the result. One of GLSL, GLES [required]
+  -st, --shader_type   what shader type. One of VERTEX, FRAGMENT [required]
+  -ct, --checker_type  what checker are used: internal, SemanticVistor or external (from glslang). One of SEMANTIC, GLSLANG [nargs=0..1] [default: "SEMANTIC"]
+  -of, --output_file   Output by writing file
+  -stdout, --std_cout  Output by std::cout
+```
 # Shader api
 - `[[__minimazer_skip]]` to skip the minimization of this variable/function
 - `[[__glsl_in]]` getting data into the shader
@@ -7,6 +24,8 @@
 - `[[__glsl_uniform]]` global variables
 - `[[__glsl_layout_in(0)]]` getting data into the shader by location
 - `void main()` main function
+
+
 # Style Guide
 - All header files should have `#pragma once` guards to prevent multiple inclusion.
 - With few exceptions, place code in a namespace reflect module structure (e.g. `precompiler`, ... ).
