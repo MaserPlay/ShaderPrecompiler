@@ -16,7 +16,26 @@
 #include "to_glsl.hpp"
 #include "to_gles.hpp"
 
-constexpr std::array<std::string, 2> SHADER_LANGUAGES_VALUES_STRINGS { "GLSL", "GLES" };
+template<typename E>
+	requires std::is_enum_v<E>
+void addEnumArgument(argparse::Argument& arg) {
+
+	for (auto& i : magic_enum::enum_names<E>())
+	{
+		arg.add_choice(i);
+	}
+	arg.action([](std::string_view str) {
+		return *magic_enum::enum_cast<E>(str);
+	});
+}
+
+template<typename E>
+	requires std::is_enum_v<E>
+std::string enumToEnumerate() {
+	return magic_enum::enum_names<E>()
+		| std::views::join_with(std::string_view(", "))
+		| std::ranges::to<std::string>();
+}
 
 void createArgumentApi(argparse::ArgumentParser& program) {
 	program.add_argument("--no_fail", "-nf").flag();
@@ -26,18 +45,11 @@ void createArgumentApi(argparse::ArgumentParser& program) {
 	input.add_argument("--std_cin", "-stdin").help("Input by std::cin").flag();
 
 
-	std::string list = SHADER_LANGUAGES_VALUES_STRINGS
-		| std::views::transform([](const std::string& s) {return ", " + s; })
-		| std::views::join
-		| std::ranges::to<std::string>();
-
-	auto outLang = program.add_argument("--out_language", "-ol")
-		.help("what shader language to use to output the result. One of" + list)
-		.required();
-	for (auto& i : SHADER_LANGUAGES_VALUES_STRINGS)
-	{
-		outLang.add_choice(i);
-	}
+	addEnumArgument<shader_precompiler::ShaderLanguages>(
+		program.add_argument("--out_language", "-ol")
+		.help("what shader language to use to output the result. One of " + enumToEnumerate<shader_precompiler::ShaderLanguages>())
+		.required()
+	);
 
 	auto& output = program.add_mutually_exclusive_group();
 	output.add_argument("--output_file", "-of").help("Output by writing file");
@@ -120,34 +132,10 @@ static void processAll(std::istream& in, std::ostream& out, bool skipFail, std::
 			gles.generate();
 			break;
 		}
+		default:
+			throw std::out_of_range("main::processAll out_of_range");
 		}
 	}
-}
-
-shader_precompiler::ShaderLanguages getShaderLanguage(const argparse::ArgumentParser& program) {
-	shader_precompiler::ShaderLanguages shl;
-	std::string arg;
-	try {
-		arg = program.get<std::string>("--out_language");
-	}
-	catch (std::bad_any_cast e) {
-		std::cerr << "-ol doesn`t set" << std::endl;
-		std::cout << program; // printing help message
-		std::exit(EXIT_FAILURE);
-	}
-
-	auto result = std::find(begin(SHADER_LANGUAGES_VALUES_STRINGS), end(SHADER_LANGUAGES_VALUES_STRINGS), arg);
-
-	if (result == end(SHADER_LANGUAGES_VALUES_STRINGS))
-	{
-		std::cerr << "Value not found" << std::endl;
-		std::exit(EXIT_FAILURE);
-	}
-	else {
-		shl = (shader_precompiler::ShaderLanguages)(result - begin(SHADER_LANGUAGES_VALUES_STRINGS));
-	}
-
-	return shl;
 }
 
 template<typename Callable>
@@ -192,13 +180,11 @@ int main(int argc, char* argv[]) {
 		return EXIT_FAILURE;
 	}
 
-	shader_precompiler::ShaderLanguages shl = getShaderLanguage(program);
+	collectInputCode(program, [&program](std::istream& in, std::filesystem::path inPath) {
 
-	collectInputCode(program, [&program, shl](std::istream& in, std::filesystem::path inPath) {
+		outputResult(program, [&in, &program, inPath](std::ostream& out) {
 
-		outputResult(program, [&in, &program, shl, inPath](std::ostream& out) {
-
-			processAll(in, out, program.is_used("-nf"), program.get<std::vector<std::string>>("--include_dir"), inPath, shl);
+			processAll(in, out, program.is_used("-nf"), program.get<std::vector<std::string>>("--include_dir"), inPath, program.get<shader_precompiler::ShaderLanguages>("-ol"));
 
 			});
 		}

@@ -12,7 +12,7 @@ shader_precompiler::Validator::~Validator() {
 	glslang::FinalizeProcess();
 }
 
-EShLanguage shaderTypeToEshLanguage(shader_precompiler::Validator::ShaderType type) {
+EShLanguage constexpr shaderTypeToEshLanguage(shader_precompiler::Validator::ShaderType type) {
     switch (type) {
     case shader_precompiler::Validator::ShaderType::FRAGMENT:
         return EShLangFragment;
@@ -22,7 +22,7 @@ EShLanguage shaderTypeToEshLanguage(shader_precompiler::Validator::ShaderType ty
     throw std::out_of_range("shaderTypeToEshLanguage out_of_range");
 }
 
-shader_precompiler::Error::ErrorCodes shaderTypeToLogErrorCode(shader_precompiler::Validator::ShaderType type) {
+shader_precompiler::Error::ErrorCodes constexpr shaderTypeToLogErrorCode(shader_precompiler::Validator::ShaderType type) {
     switch (type) {
     case shader_precompiler::Validator::ShaderType::FRAGMENT:
         return shader_precompiler::Error::ErrorCodes::FRAGMENT_LOG;

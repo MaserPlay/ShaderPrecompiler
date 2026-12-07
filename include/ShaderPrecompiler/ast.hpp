@@ -307,6 +307,8 @@ namespace shader_precompiler::ast {
 				case Type::MULTIPLY_EQUALS:    return "*=";
 				case Type::SUBTRACT_EQUALS:    return "-=";
 				case Type::DIVIDE_EQUALS:    return "/=";
+				default:
+					throw std::out_of_range("AST::operatorTypeToString out_of_range");
 				}
 				return "?";
 			}

@@ -37,6 +37,13 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(fmt)
 
+FetchContent_Declare(
+	magic_enum
+	GIT_REPOSITORY	https://github.com/Neargye/magic_enum.git
+	GIT_TAG 	8b69251a96d755dc9364fdf31c0f4056efdad365 #tag/v0.10.0
+)
+FetchContent_MakeAvailable(magic_enum)
+
 if(INCLUDE_VALIDATOR)
 	set(ENABLE_SPIRV OFF)
 	set(ENABLE_OPT OFF)
@@ -83,7 +90,7 @@ target_compile_definitions(${PROJECT_NAME} PUBLIC
     APPNAME="${PROJECT_NAME}"
     APPAUTHOR="MaserPlay"
 )
-target_link_libraries(${PROJECT_NAME}Core PUBLIC fmt::fmt)
+target_link_libraries(${PROJECT_NAME}Core PUBLIC fmt::fmt magic_enum::magic_enum)
 if (BUILD_APP)
 	target_link_libraries(${PROJECT_NAME} PUBLIC argparse ${PROJECT_NAME}::Core)
 endif(BUILD_APP)

@@ -4,6 +4,7 @@
 #include <functional>
 
 #include <fmt/args.h>
+#include <magic_enum/magic_enum.hpp>
 
 namespace shader_precompiler {
 
@@ -90,7 +91,7 @@ namespace shader_precompiler {
 			ERROR,
 			FATAL
 		};
-		static char stageToLetter(const Stage& stage) {
+		static constexpr char stageToLetter(const Stage& stage) {
 			switch (stage) {
 				case Stage::PREPROCESSOR: 
 					return 'P';
@@ -98,41 +99,23 @@ namespace shader_precompiler {
 					return 'L';
 				case Stage::AST:
 					return 'A';
-				case Stage::SEMANTIC_AMALIZITER:
-					return 'SA';
 				case Stage::MINIMAZER:
 					return 'M';
+				case Stage::SEMANTIC_AMALIZITER:
+					return 'SA';
+				case Stage::GLSL:
+					return 'GLSL';
+				case Stage::VALIDATOR:
+					return 'V';
 				default:
-					return 'NOT';
+					throw std::out_of_range("Error::stageToLetter out_of_range");
 			}
 		}
-		static char levelToLetter(const Level& stage) {
-			switch (stage) {
-			case Level::INFO:
-				return 'I';
-			case Level::WARNING:
-				return 'W';
-			case Level::ERROR:
-				return 'E';
-			case Level::FATAL:
-				return 'F';
-			default:
-				return 'NOT';
-			}
+		static constexpr char levelToLetter(const Level& stage) {
+			return magic_enum::enum_name(stage)[0];
 		}
-		static std::string levelToString(const Level& stage) {
-			switch (stage) {
-			case Level::INFO:
-				return "INFO";
-			case Level::WARNING:
-				return "WARNING";
-			case Level::ERROR:
-				return "ERROR";
-			case Level::FATAL:
-				return "FATAL";
-			default:
-				return "NOT";
-			}
+		static constexpr std::string_view levelToString(const Level& stage) {
+			return magic_enum::enum_name(stage);
 		}
 		Stage stage{};
 		Level level{};
@@ -141,7 +124,7 @@ namespace shader_precompiler {
 		::fmt::dynamic_format_arg_store<fmt::format_context> args{};
 
 		template<typename... Args>
-		static inline auto makeStore(Args&&... args) {
+		static constexpr inline auto makeStore(Args&&... args) {
 			fmt::dynamic_format_arg_store<fmt::format_context> store;
 			(store.push_back(args), ...);
 			return store;

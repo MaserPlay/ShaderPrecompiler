@@ -5,6 +5,7 @@
 #include <sstream>
 #include <vector>
 #include <optional>
+#include <magic_enum/magic_enum.hpp>
 
 #include "shader_precompiler.hpp"
 
@@ -57,38 +58,8 @@ namespace shader_precompiler::lexer {
 
 		std::string toDebugString() const {
 
-			std::string typeString;
-			switch (type) {
-			case Type::Identifier:
-				typeString = "Identifier";
-				break;
-			case Type::Directive:
-				typeString = "Directive";
-				break;
-			case Type::Number:
-				typeString = "Number";
-				break;
-			case Type::Operator:
-				typeString = "Operator";
-				break;
-			case Type::Symbol:
-				typeString = "Symbol";
-				break;
-			case Type::NewLine:
-				typeString = "NewLine";
-				break;
-			case Type::Comment:
-				typeString = "Comment";
-				break;
-			case Type::String:
-				typeString = "String";
-				break;
-			default:
-				typeString = "Unknown";
-				break;
-			}
-
-			return typeString + "[\"" + text + "\" " + location.toString() + " ]";
+			return std::string(magic_enum::enum_name(type)) + 
+				"[\"" + text + "\" " + location.toString() + " ]";
 		}
 		bool operator==(const Token& token) const {
 			return type == token.type && text == token.text;
