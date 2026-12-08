@@ -4,6 +4,7 @@
 #include <functional>
 
 #include <fmt/args.h>
+#include <fmt/color.h>
 #include <magic_enum/magic_enum.hpp>
 
 namespace shader_precompiler {
@@ -91,22 +92,22 @@ namespace shader_precompiler {
 			ERROR,
 			FATAL
 		};
-		static constexpr char stageToLetter(const Stage& stage) {
+		static constexpr std::string stageToLetter(const Stage& stage) {
 			switch (stage) {
 				case Stage::PREPROCESSOR: 
-					return 'P';
+					return "P";
 				case Stage::LEXER:
-					return 'L';
+					return "L";
 				case Stage::AST:
-					return 'A';
+					return "A";
 				case Stage::MINIMAZER:
-					return 'M';
+					return "M";
 				case Stage::SEMANTIC_AMALIZITER:
-					return 'SA';
+					return "SA";
 				case Stage::GLSL:
-					return 'GLSL';
+					return "GLSL";
 				case Stage::VALIDATOR:
-					return 'V';
+					return "V";
 				default:
 					throw std::out_of_range("Error::stageToLetter out_of_range");
 			}
@@ -116,6 +117,16 @@ namespace shader_precompiler {
 		}
 		static constexpr std::string_view levelToString(const Level& stage) {
 			return magic_enum::enum_name(stage);
+		}
+		static constexpr fmt::color levelToColor(const Level& stage) {
+			switch (stage) {
+			case Level::ERROR: return fmt::color::red;
+			case Level::WARNING: return fmt::color::yellow;
+			case Level::FATAL: return fmt::color::medium_violet_red;
+			case Level::INFO: return fmt::color::blue;
+			default:
+				throw std::out_of_range("Error::levelToColor out_of_range");
+			}
 		}
 		Stage stage{};
 		Level level{};
@@ -130,11 +141,11 @@ namespace shader_precompiler {
 			return store;
 		}
 
-		shader_precompiler::Location location{};
+		std::optional<Location> location{};
 
 		Error() = default;
 
-		Error(Level level, Stage stage, ErrorCodes code, ::fmt::dynamic_format_arg_store<fmt::format_context> args, shader_precompiler::Location location) :
+		Error(Level level, Stage stage, ErrorCodes code, ::fmt::dynamic_format_arg_store<fmt::format_context> args, std::optional<Location> location = std::nullopt) :
 			code(code), stage(stage), args(std::move(args)), level(level), location(location) {};
 
 		Error(Level level, Stage stage, ErrorCodes code, ::fmt::dynamic_format_arg_store<fmt::format_context> args, std::size_t line, std::size_t column) :
@@ -165,7 +176,7 @@ namespace shader_precompiler {
 	protected:
 		StageReporter(IDiagnosticReporter& reporter, Error::Stage stage) : reporter(reporter), stage(stage) {}
 
-		inline void printError(shader_precompiler::Error::Level level, shader_precompiler::Error::ErrorCodes code, ::fmt::dynamic_format_arg_store<fmt::format_context> args, shader_precompiler::Location location = {}) {
+		inline void printError(shader_precompiler::Error::Level level, shader_precompiler::Error::ErrorCodes code, ::fmt::dynamic_format_arg_store<fmt::format_context> args, std::optional<Location> location = std::nullopt) {
 			reporter.report(shader_precompiler::Error{
 				level, stage, code, std::move(args), location });
 		}

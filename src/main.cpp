@@ -85,8 +85,9 @@ static void createArgumentApi(argparse::ArgumentParser& program) {
 		.help("what checker are used: internal, SemanticVistor or external (from glslang). One of " + enumToEnumerate<CheckerType>())
 #if SHADER_PRECOMPILER_WITH_VALIDATOR
 		.default_value(magic_enum::enum_name(CheckerType::GLSLANG))
-#endif // SHADER_PRECOMPILER_WITH_VALIDATOR
+#else // SHADER_PRECOMPILER_WITH_VALIDATOR
 		.default_value(magic_enum::enum_name(CheckerType::SEMANTIC))
+#endif // SHADER_PRECOMPILER_WITH_VALIDATOR
 	);
 
 	auto& output = program.add_mutually_exclusive_group();
