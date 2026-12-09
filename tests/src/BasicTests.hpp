@@ -19,5 +19,6 @@ namespace tests::basic {
 		ASSERT_NO_THROW(testAllEnum<shader_precompiler::Error::Level>(shader_precompiler::Error::levelToLetter));
 		ASSERT_NO_THROW(testAllEnum<shader_precompiler::Error::Level>(shader_precompiler::Error::levelToString));
 		ASSERT_NO_THROW(testAllEnum<shader_precompiler::Error::Stage>(shader_precompiler::Error::stageToLetter));
+		ASSERT_NO_THROW(testAllEnum<shader_precompiler::Error::Level>(shader_precompiler::Error::levelToColor));
 	}
 };
