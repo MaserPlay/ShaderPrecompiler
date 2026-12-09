@@ -1,9 +1,19 @@
-#include "to_glsl.hpp"
+#include "to_gl.hpp"
 
 #include <charconv>
 
-void shader_precompiler::GlslVisitor::generate() {
-	out << "#version 330 core\n";
+void shader_precompiler::GlVisitor::generate() {
+	switch (type) {
+	case Type::GLSL: {
+		out << "#version 330 core\n";
+		break;
+	}
+	case Type::GLES: {
+		out << "#version 300 es\nprecision mediump float;";
+		break;
+	}
+	__SWITCH_DEFAULT
+	}
 	for (auto& t : from)
 	{
 		t->accept(*this);
@@ -15,7 +25,7 @@ void shader_precompiler::GlslVisitor::generate() {
 		}
 	}
 }
-void shader_precompiler::GlslVisitor::visit(shader_precompiler::ast::nodes::CodeBlock& node) {
+void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::CodeBlock& node) {
 
 	out << "{";
 	for (auto& expr : node.expressions)
@@ -25,20 +35,20 @@ void shader_precompiler::GlslVisitor::visit(shader_precompiler::ast::nodes::Code
 	}
 	out << "}";
 }
-void shader_precompiler::GlslVisitor::visit(shader_precompiler::ast::nodes::Identifier& node) {
+void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::Identifier& node) {
 	out << node.name;
 }
-void shader_precompiler::GlslVisitor::visit(shader_precompiler::ast::nodes::Return& node) {
+void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::Return& node) {
 	out << "return ";
 	
 	if (node.value) {
 		node.value->accept(*this);
 	}
 }
-void shader_precompiler::GlslVisitor::visit(shader_precompiler::ast::nodes::Attribute& node) {
+void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::Attribute& node) {
 
 }
-void shader_precompiler::GlslVisitor::visit(shader_precompiler::ast::nodes::VariableInitialization& node) {
+void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::VariableInitialization& node) {
 	bool haveAttribute = false;
 	if (shader_precompiler::ast::haveAttribute(node.attributes, "__glsl_in")) {
 		if (haveAttribute) {
@@ -85,7 +95,7 @@ void shader_precompiler::GlslVisitor::visit(shader_precompiler::ast::nodes::Vari
 	out << " ";
 	node.name->accept(*this);
 }
-void shader_precompiler::GlslVisitor::visit(shader_precompiler::ast::nodes::IfElse& node) {
+void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::IfElse& node) {
 	out << "if(";
 	node.ifCondition->accept(*this);
 	out << ")";
@@ -148,7 +158,7 @@ static bool needBrackets(
 	}
 }
 
-void shader_precompiler::GlslVisitor::visit(shader_precompiler::ast::nodes::Operator& node) {
+void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::Operator& node) {
 
 	if (
 		auto* childOp = dynamic_cast<shader_precompiler::ast::nodes::Operator*>(node.left.get());
@@ -184,7 +194,7 @@ void shader_precompiler::GlslVisitor::visit(shader_precompiler::ast::nodes::Oper
 
 	}
 }
-void shader_precompiler::GlslVisitor::visit(shader_precompiler::ast::nodes::FuncDeclaration& node) {
+void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::FuncDeclaration& node) {
 	node.returnType->accept(*this);
 	out << " ";
 	node.name->accept(*this);
@@ -202,7 +212,7 @@ void shader_precompiler::GlslVisitor::visit(shader_precompiler::ast::nodes::Func
 	}
 	out << ")";
 }
-void shader_precompiler::GlslVisitor::visit(shader_precompiler::ast::nodes::FuncCall& node) {
+void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::FuncCall& node) {
 	node.name->accept(*this);
 	out << "(";
 	bool placeComma = false;
@@ -216,13 +226,13 @@ void shader_precompiler::GlslVisitor::visit(shader_precompiler::ast::nodes::Func
 	}
 	out << ")";
 }
-void shader_precompiler::GlslVisitor::visit(shader_precompiler::ast::nodes::Func& node) {
+void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::Func& node) {
 
 	node.declaration->accept(*this);
 
 	node.code->accept(*this);
 }
-void shader_precompiler::GlslVisitor::visit(shader_precompiler::ast::nodes::NumberExpr& node) {
+void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::NumberExpr& node) {
 
 	char buf[32];
 	std::to_chars_result result;
@@ -241,7 +251,7 @@ void shader_precompiler::GlslVisitor::visit(shader_precompiler::ast::nodes::Numb
 			std::get<1>(node.value));
 	}
 	else {
-		throw std::out_of_range("GlesVisitor::visit(shader_precompiler::ast::nodes::NumberExpr&) out_of_range");
+		__throw_out_of_range();
 	}
 	auto [ptr, ec] = result;
 

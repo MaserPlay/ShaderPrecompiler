@@ -18,8 +18,8 @@ EShLanguage constexpr shaderTypeToEshLanguage(shader_precompiler::ShaderType typ
         return EShLangFragment;
     case shader_precompiler::ShaderType::VERTEX:
         return EShLangVertex;
+        __SWITCH_DEFAULT
     }
-    throw std::out_of_range("shaderTypeToEshLanguage out_of_range");
 }
 
 shader_precompiler::Error::ErrorCodes constexpr shaderTypeToLogErrorCode(shader_precompiler::ShaderType type) {
@@ -28,8 +28,8 @@ shader_precompiler::Error::ErrorCodes constexpr shaderTypeToLogErrorCode(shader_
         return shader_precompiler::Error::ErrorCodes::FRAGMENT_LOG;
     case shader_precompiler::ShaderType::VERTEX:
         return shader_precompiler::Error::ErrorCodes::VERTEX_LOG;
+    __SWITCH_DEFAULT
     }
-    throw std::out_of_range("shaderTypeToLogErrorCode out_of_range");
 }
 
 bool shader_precompiler::Validator::check(std::istream& vertex, std::istream& fragment) {

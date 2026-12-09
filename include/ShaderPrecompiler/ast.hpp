@@ -307,8 +307,7 @@ namespace shader_precompiler::ast {
 				case Type::MULTIPLY_EQUALS:    return "*=";
 				case Type::SUBTRACT_EQUALS:    return "-=";
 				case Type::DIVIDE_EQUALS:    return "/=";
-				default:
-					throw std::out_of_range("AST::operatorTypeToString out_of_range");
+					__SWITCH_DEFAULT
 				}
 				return "?";
 			}
@@ -451,7 +450,7 @@ namespace shader_precompiler::ast {
 				if (value.index() == 1) {
 					return ident(nesting) + std::to_string(std::get<1>(value));
 				}
-				throw std::out_of_range("NumberExpr::toDebugString out_of_range");
+				__throw_out_of_range();
 			}
 
 			void accept(VisitorBase& base) override {

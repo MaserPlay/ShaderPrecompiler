@@ -125,8 +125,7 @@ void shader_precompiler::precompiler::PrecompilerLexerStream::handleDirective(co
 				case 'i': level = shader_precompiler::Error::Level::INFO; break;
 				case 'e': level = shader_precompiler::Error::Level::ERROR; break;
 				case 'f': level = shader_precompiler::Error::Level::FATAL; break;
-				default:
-					throw std::out_of_range("precompiler::handleDirective out_of_range");
+				__SWITCH_DEFAULT
 				}
 
 				printError(level, shader_precompiler::Error::ErrorCodes::LEVEL_DIRECTIVE, shader_precompiler::Error::makeStore(buffer), *nextToken);

@@ -6,12 +6,9 @@ namespace shader_precompiler {
 	/// <summary>
 	/// [[__glsl_in]] [[__glsl_out]] [[__glsl_uniform]] [[__glsl_layout_in(0)]]
 	/// </summary>
-	class GlesVisitor : public shader_precompiler::ast::VisitorBase {
+	class GlVisitor : public shader_precompiler::ast::VisitorBase, public StageReporter {
 		shader_precompiler::ast::TreeResult from;
-		IDiagnosticReporter& reporter;
 		std::ostream& out;
-
-		PRINT_ERROR_DEFINE(shader_precompiler::Error::Stage::GLSL)
 
 		void visit(shader_precompiler::ast::nodes::CodeBlock& node) override;
 		void visit(shader_precompiler::ast::nodes::Identifier& node) override;
@@ -25,8 +22,14 @@ namespace shader_precompiler {
 		void visit(shader_precompiler::ast::nodes::Func& node) override;
 		void visit(shader_precompiler::ast::nodes::NumberExpr& node) override;
 	public:
-		GlesVisitor(shader_precompiler::ast::TreeResult from, IDiagnosticReporter& reporter, std::ostream& to) : from(std::move(from)), reporter(reporter), out(to) {};
-		GlesVisitor(shader_precompiler::ast::BaseAstProcessor& from, IDiagnosticReporter& reporter, std::ostream& to) : GlesVisitor(std::move(from.processTree()), reporter, to) {};
+		enum class Type {
+			GLSL,
+			GLES
+		};
+		Type type;
+
+		GlVisitor(shader_precompiler::ast::TreeResult from, IDiagnosticReporter& reporter, std::ostream& to, Type type) : from(std::move(from)), StageReporter(reporter, Error::Stage::GLSL), out(to), type(type){};
+		GlVisitor(shader_precompiler::ast::BaseAstProcessor& from, IDiagnosticReporter& reporter, std::ostream& to, Type type) : GlVisitor(std::move(from.processTree()), reporter, to, type) {};
 		void generate();
 	};
 }

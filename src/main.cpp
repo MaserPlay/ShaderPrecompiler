@@ -13,8 +13,7 @@
 #include "messages.hpp"
 #include "minimazer.hpp"
 #include "semantic.hpp"
-#include "to_glsl.hpp"
-#include "to_gles.hpp"
+#include "to_gl.hpp"
 
 #if SHADER_PRECOMPILER_WITH_VALIDATOR
 	#include "validator.hpp"
@@ -153,24 +152,6 @@ void outputResult(const argparse::ArgumentParser& program, Callable workWithStre
 	}
 }
 
-template<class Visitor>
-requires std::is_base_of_v<ast::VisitorBase, Visitor>
-static void finalVisitor(ast::TreeResult from, IDiagnosticReporter & reporter, std::ostream & to, const Arguments& args)
-{
-#if SHADER_PRECOMPILER_WITH_VALIDATOR
-	if (args.checkerType == CheckerType::GLSLANG) {
-		std::stringstream codeStream;
-		Visitor glsl(std::move(from), reporter, codeStream);
-		Validator valid(reporter);
-		valid.checkShader(codeStream, args.shaderType);
-		to << codeStream.str();
-		return;
-	}
-#endif // SHADER_PRECOMPILER_WITH_VALIDATOR
-
-	Visitor glsl(std::move(from), reporter, to);
-	glsl.generate();
-};
 
 static void processAll(std::istream& in, std::ostream& out, std::filesystem::path currentPath, const Arguments& args) {
 	precompiler::Context preContext{};
@@ -210,17 +191,32 @@ static void processAll(std::istream& in, std::ostream& out, std::filesystem::pat
 
 	if (args.skipFail || calcDa.getErrorsCount(Error::Level::FATAL) == 0) {
 
+		GlVisitor::Type type;
 		switch (args.shl) {
 		case ShaderLanguages::GLSL: {
-			finalVisitor<GlslVisitor>(std::move(tree), calcDa, out, args);
+			type = GlVisitor::Type::GLSL;
 			break;
 		}
 		case ShaderLanguages::GLES: {
-			finalVisitor<GlesVisitor>(std::move(tree), calcDa, out, args);
+			type = GlVisitor::Type::GLES;
 			break;
 		}
-		default:
-			throw std::out_of_range("main::processAll out_of_range");
+		}
+
+#if SHADER_PRECOMPILER_WITH_VALIDATOR
+		if (args.checkerType == CheckerType::GLSLANG) {
+			std::stringstream codeStream;
+			GlVisitor glsl(std::move(tree), calcDa, codeStream, type);
+			Validator valid(calcDa);
+			valid.checkShader(codeStream, args.shaderType);
+			out << codeStream.str();
+		}
+#else // SHADER_PRECOMPILER_WITH_VALIDATOR
+		if (false) {}
+#endif // SHADER_PRECOMPILER_WITH_VALIDATOR
+		else {
+			GlVisitor glsl(std::move(tree), calcDa, out, type);
+			glsl.generate();
 		}
 	}
 }
@@ -235,7 +231,7 @@ int main(int argc, char* argv[]) {
 	catch (const std::exception& err) {
 		std::cerr << err.what() << std::endl;
 		std::cout << program; // printing help message
-		return EXIT_FAILURE;
+		throw;
 	}
 
 	const Arguments args{

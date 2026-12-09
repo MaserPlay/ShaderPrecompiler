@@ -33,6 +33,8 @@ namespace shader_precompiler {
 		bool operator!=(const Location& token) const = default;
 	};
 
+#define __throw_out_of_range() throw std::out_of_range("out_of_range " + std::string(__func__))
+#define __SWITCH_DEFAULT default: __throw_out_of_range();
 
 	struct Error
 	{
@@ -108,8 +110,7 @@ namespace shader_precompiler {
 					return "GLSL";
 				case Stage::VALIDATOR:
 					return "V";
-				default:
-					throw std::out_of_range("Error::stageToLetter out_of_range");
+					__SWITCH_DEFAULT
 			}
 		}
 		static constexpr char levelToLetter(const Level& stage) {
@@ -124,8 +125,7 @@ namespace shader_precompiler {
 			case Level::WARNING: return fmt::color::yellow;
 			case Level::FATAL: return fmt::color::medium_violet_red;
 			case Level::INFO: return fmt::color::blue;
-			default:
-				throw std::out_of_range("Error::levelToColor out_of_range");
+			__SWITCH_DEFAULT
 			}
 		}
 		Stage stage{};
