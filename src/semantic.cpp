@@ -2,7 +2,7 @@
 
 
 shader_precompiler::ast::TreeResult shader_precompiler::SemanticVisitor::processTree() {
-    auto tree = from.processTree();
+    auto& tree = from;
 
     std::vector<shader_precompiler::SemanticVisitor::Variable> currentVariables = globalVariables;
 
@@ -15,7 +15,7 @@ shader_precompiler::ast::TreeResult shader_precompiler::SemanticVisitor::process
 
     this->currentVariables = NULL;
 
-    return tree;
+    return std::move(tree);
 }
 
 void shader_precompiler::SemanticVisitor::visit(shader_precompiler::ast::nodes::CodeBlock& node) {

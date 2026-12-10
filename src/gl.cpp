@@ -10,6 +10,7 @@ void shader_precompiler::GlVisitor::generate() {
 	}
 	case Type::GLES: {
 		out << "#version 300 es\nprecision mediump float;";
+		insertNewLineNotMinimizate();
 		break;
 	}
 	__SWITCH_DEFAULT
@@ -22,17 +23,21 @@ void shader_precompiler::GlVisitor::generate() {
 		}
 		else {
 			out << ";";
+			insertNewLineNotMinimizate();
 		}
 	}
 }
 void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::CodeBlock& node) {
 
 	out << "{";
+	insertNewLineNotMinimizate(++indent);
 	for (auto& expr : node.expressions)
 	{
 		expr->accept(*this);
 		out << ";";
+		insertNewLineNotMinimizate(indent);
 	}
+	insertNewLineNotMinimizate(indent--);
 	out << "}";
 }
 void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::Identifier& node) {
@@ -99,10 +104,12 @@ void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::IfElse
 	out << "if(";
 	node.ifCondition->accept(*this);
 	out << ")";
+	insertNewLineNotMinimizate(indent);
 
 	node.thenBranch->accept(*this);
 	if (node.elseBranch != NULL) {
 		out << "else";
+		insertNewLineNotMinimizate(indent);
 
 		node.elseBranch->accept(*this);
 	}

@@ -4,9 +4,10 @@
 #include <string>
 
 #include "ast.hpp"
+#include "shader_precompiler.hpp"
 
 namespace shader_precompiler {
-	class SemanticVisitor : public shader_precompiler::ast::VisitorBase, public ast::BaseAstProcessor {
+	class SemanticVisitor : public shader_precompiler::ast::VisitorBase, public ast::BaseAstProcessor, public shader_precompiler::StageReporter {
 	public:
 		struct Variable {
 			std::string type{};
@@ -29,15 +30,11 @@ namespace shader_precompiler {
 			Type(std::string name, std::vector<Variable> variables = {}, std::vector<Func> functions = {}) : functions(functions), variables(variables), name(name) {}
 		};
 	private:
-		shader_precompiler::ast::BaseAstProcessor& from;
-		IDiagnosticReporter& reporter;
+        shader_precompiler::ast::TreeResult from;
 		std::vector<Func> functions{};
 		std::vector<Type> types{};
 		std::vector<Variable>* currentVariables{};
         std::vector<Variable> globalVariables{};
-
-		PRINT_ERROR_DEFINE(shader_precompiler::Error::Stage::SEMANTIC_AMALIZITER)
-
 
 		inline bool isType(std::string s) {
 			for (auto& var : types)
@@ -89,7 +86,8 @@ namespace shader_precompiler {
 		void visit(shader_precompiler::ast::nodes::Func& node) override;
 		void visit(shader_precompiler::ast::nodes::NumberExpr& node) override;
 	public:
-		SemanticVisitor(shader_precompiler::ast::BaseAstProcessor& from, IDiagnosticReporter& reporter) : from(from), reporter(reporter) {};
+		SemanticVisitor(shader_precompiler::ast::BaseAstProcessor& from, IDiagnosticReporter& reporter) : SemanticVisitor(std::move(from.processTree()), reporter) {};
+        SemanticVisitor(shader_precompiler::ast::TreeResult from, IDiagnosticReporter& reporter) : from(std::move(from)), StageReporter(reporter, shader_precompiler::Error::Stage::SEMANTIC_AMALIZITER) {};
 		shader_precompiler::ast::TreeResult processTree() override;
 
 		template<typename... Args>

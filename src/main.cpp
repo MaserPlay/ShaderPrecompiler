@@ -34,6 +34,7 @@ struct Arguments {
 	ShaderLanguages shl;
 	CheckerType checkerType;
 	ShaderType shaderType;
+	bool noMini;
 };
 
 template<typename E>
@@ -59,13 +60,14 @@ std::string enumToEnumerate() {
 
 static void createArgumentApi(argparse::ArgumentParser& program) {
 	program.add_argument("--no_fail", "-nf").flag();
-	auto& input = program.add_mutually_exclusive_group(true);
-	input.add_argument("--input_file", "-if").help("Input by reading file");
-	input.add_argument("--code", "-c").help("Input by input arg");
-	input.add_argument("--std_cin", "-stdin").help("Input by std::cin").flag();
-	input.add_argument("--include_dir", "-I")
+	
+	program.add_argument("--include_dir", "-I")
 		.help("Add include search directory")
 		.append();
+
+	program.add_argument("--no_minificate", "-nomini")
+		.help("Disable minificating shader")
+		.flag();
 
 	addEnumArgument<ShaderLanguages>(
 		program.add_argument("--out_language", "-ol")
@@ -88,6 +90,11 @@ static void createArgumentApi(argparse::ArgumentParser& program) {
 		.default_value(magic_enum::enum_name(CheckerType::SEMANTIC))
 #endif // SHADER_PRECOMPILER_WITH_VALIDATOR
 	);
+
+	auto& input = program.add_mutually_exclusive_group(true);
+	input.add_argument("--input_file", "-if").help("Input by reading file");
+	input.add_argument("--code", "-c").help("Input by input arg");
+	input.add_argument("--std_cin", "-stdin").help("Input by std::cin").flag();
 
 	auto& output = program.add_mutually_exclusive_group();
 	output.add_argument("--output_file", "-of").help("Output by writing file");
@@ -156,6 +163,8 @@ void outputResult(const argparse::ArgumentParser& program, Callable workWithStre
 static void processAll(std::istream& in, std::ostream& out, std::filesystem::path currentPath, const Arguments& args) {
 	precompiler::Context preContext{};
 
+	ast::TreeResult tempTree;
+
 	preContext.currentPath = currentPath;
 	for (const auto& dir : args.includeDirectories) {
 		preContext.includeDirectories.emplace_back(dir);
@@ -178,15 +187,19 @@ static void processAll(std::istream& in, std::ostream& out, std::filesystem::pat
 
 	ast::AstParser ast(afterPreprocessor, calcDa);
 
-	visitors::MinimazerVisitor min(ast, calcDa);
-	ast::TreeResult tree;
-	if (args.checkerType == CheckerType::SEMANTIC) {
-		SemanticVisitor sem(min, calcDa);
-		sem.addShaderTypesFunctions();
-		tree = sem.processTree();
+
+	if (!args.noMini) {
+		visitors::MinimazerVisitor min(ast, calcDa);
+		tempTree = min.processTree();
 	}
 	else {
-		tree = min.processTree();
+		tempTree = ast.processTree();
+	}
+
+	if (args.checkerType == CheckerType::SEMANTIC) {
+		SemanticVisitor sem(std::move(tempTree), calcDa);
+		sem.addShaderTypesFunctions();
+		tempTree = sem.processTree();
 	}
 
 	if (args.skipFail || calcDa.getErrorsCount(Error::Level::FATAL) == 0) {
@@ -206,7 +219,8 @@ static void processAll(std::istream& in, std::ostream& out, std::filesystem::pat
 #if SHADER_PRECOMPILER_WITH_VALIDATOR
 		if (args.checkerType == CheckerType::GLSLANG) {
 			std::stringstream codeStream;
-			GlVisitor glsl(std::move(tree), calcDa, codeStream, type);
+			GlVisitor glsl(std::move(tempTree), calcDa, codeStream, type);
+			glsl.minimizate = !args.noMini;
 			Validator valid(calcDa);
 			valid.checkShader(codeStream, args.shaderType);
 			out << codeStream.str();
@@ -215,7 +229,7 @@ static void processAll(std::istream& in, std::ostream& out, std::filesystem::pat
 		if (false) {}
 #endif // SHADER_PRECOMPILER_WITH_VALIDATOR
 		else {
-			GlVisitor glsl(std::move(tree), calcDa, out, type);
+			GlVisitor glsl(std::move(tempTree), calcDa, out, type);
 			glsl.generate();
 		}
 	}
@@ -231,7 +245,7 @@ int main(int argc, char* argv[]) {
 	catch (const std::exception& err) {
 		std::cerr << err.what() << std::endl;
 		std::cout << program; // printing help message
-		throw;
+		std::exit(EXIT_FAILURE);
 	}
 
 	const Arguments args{
@@ -239,7 +253,8 @@ int main(int argc, char* argv[]) {
 		.includeDirectories = program.get<std::vector<std::string>>("--include_dir"),
 		.shl = program.get<ShaderLanguages>("-ol"),
 		.checkerType = program.get<CheckerType>("-ct"),
-		.shaderType = program.get<ShaderType>("-st")
+		.shaderType = program.get<ShaderType>("-st"),
+		.noMini = program.is_used("-nomini")
 	};
 
 	collectInputCode(program, [&program, &args](std::istream& in, std::filesystem::path inPath) {
