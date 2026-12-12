@@ -120,8 +120,8 @@ static bool needBrackets(
 	bool rightChild
 )
 {
-	int parentPrec;
-	int childPrec;
+	int parentPrec = 0;
+	int childPrec = 0;
 
 	for (const auto& info : shader_precompiler::ast::operatorsInfo) {
 		if (info.type == parent) {

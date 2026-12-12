@@ -45,10 +45,15 @@ void addEnumArgument(argparse::Argument& arg) {
 	{
 		arg.add_choice(i);
 	}
-	arg.action([](std::string_view str) {
-		return *magic_enum::enum_cast<E>(str);
-	});
 }
+template<typename E>
+	requires std::is_enum_v<E>
+E getEnumArgument(argparse::ArgumentParser& program, std::string_view name) {
+	auto argName = program.get<std::string>(name);
+	auto enumCasted = magic_enum::enum_cast<E>(argName);
+	return *enumCasted;
+}
+
 
 template<typename E>
 	requires std::is_enum_v<E>
@@ -85,9 +90,9 @@ static void createArgumentApi(argparse::ArgumentParser& program) {
 		program.add_argument("--checker_type", "-ct")
 		.help("what checker are used: internal, SemanticVistor or external (from glslang). One of " + enumToEnumerate<CheckerType>())
 #if SHADER_PRECOMPILER_WITH_VALIDATOR
-		.default_value(magic_enum::enum_name(CheckerType::GLSLANG))
+		.default_value(std::string(magic_enum::enum_name(CheckerType::GLSLANG)))
 #else // SHADER_PRECOMPILER_WITH_VALIDATOR
-		.default_value(magic_enum::enum_name(CheckerType::SEMANTIC))
+		.default_value(std::string(magic_enum::enum_name(CheckerType::SEMANTIC)))
 #endif // SHADER_PRECOMPILER_WITH_VALIDATOR
 	);
 
@@ -221,6 +226,7 @@ static void processAll(std::istream& in, std::ostream& out, std::filesystem::pat
 			std::stringstream codeStream;
 			GlVisitor glsl(std::move(tempTree), calcDa, codeStream, type);
 			glsl.minimizate = !args.noMini;
+			glsl.generate();
 			Validator valid(calcDa);
 			valid.checkShader(codeStream, args.shaderType);
 			out << codeStream.str();
@@ -239,6 +245,9 @@ int main(int argc, char* argv[]) {
 	argparse::ArgumentParser program{ APPNAME, APPVERSION };
 	createArgumentApi(program);
 
+	//for (int i = 1; i < argc; ++i)
+	//	std::cerr << i << ": [" << argv[i] << "]\n";
+
 	try {
 		program.parse_args(argc, argv);
 	}
@@ -250,10 +259,10 @@ int main(int argc, char* argv[]) {
 
 	const Arguments args{
 		.skipFail = program.is_used("-nf"),
-		.includeDirectories = program.get<std::vector<std::string>>("--include_dir"),
-		.shl = program.get<ShaderLanguages>("-ol"),
-		.checkerType = program.get<CheckerType>("-ct"),
-		.shaderType = program.get<ShaderType>("-st"),
+		.includeDirectories = program.get<std::vector<std::string>>("-I"),
+		.shl = getEnumArgument<ShaderLanguages>(program, "-ol"),
+		.checkerType = getEnumArgument<CheckerType>(program, "-ct"),
+		.shaderType = getEnumArgument<ShaderType>(program, "-st"),
 		.noMini = program.is_used("-nomini")
 	};
 

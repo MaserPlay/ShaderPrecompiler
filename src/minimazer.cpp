@@ -2,7 +2,7 @@
 
 #include <string>
 
-std::string minimizate(std::size_t num) {
+static std::string minimizate(std::size_t num) {
 	const std::string letters = "qwertyuiopasdfghjklzxcvbnmQWERTYUIOPASDFGHJKLZXCVBNM";
     const std::size_t base = letters.size();
 

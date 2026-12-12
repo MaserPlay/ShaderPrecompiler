@@ -16,11 +16,14 @@ jobs:
       fail-fast: false
       matrix:
         os:
+          # Native ARM64 runners and distinct archive names added with ChatGPT assistance.
           - { name: linux-x64, runner: ubuntu-24.04, archive: tar.gz }
-          - { name: windows-x64, runner: windows-2025-vs2026, archive: zip }
+          - { name: linux-arm64, runner: ubuntu-24.04-arm, archive: tar.gz }
+          - { name: windows-x64, runner: windows-2025-vs2026, archive: zip, cmake_arch: x64 }
+          - { name: windows-arm64, runner: windows-11-vs2026-arm, archive: zip, cmake_arch: ARM64 }
         validator: ['ON', 'OFF']
     env:
-      ARCHIVE: ShaderPrecompiler-${{ matrix.os.name }}-validator-${{ matrix.validator }}.${{ matrix.os.archive }}
+      ARCHIVE: ShaderPrecompiler-${{ matrix.os.name }}${{ matrix.validator == 'ON' && '-with-validator' || '' }}.${{ matrix.os.archive }}
 
     steps:
       - uses: actions/checkout@v7
@@ -38,7 +41,7 @@ jobs:
       - name: Configure (Windows)
         if: runner.os == 'Windows'
         run: >-
-          cmake -S . -B build -G "Visual Studio 18 2026" -A x64
+          cmake -S . -B build -G "Visual Studio 18 2026" -A "${{ matrix.os.cmake_arch }}"
           -DBUILD_SHARED_LIBS=OFF -DINCLUDE_VALIDATOR=${{ matrix.validator }}
 
       - name: Build CLI
@@ -84,8 +87,8 @@ jobs:
         run: |
           shopt -s nullglob
           archives=(dist/*.zip dist/*.tar.gz)
-          if [[ ${#archives[@]} -ne 4 ]]; then
-            echo "Expected four CLI archives, found ${#archives[@]}" >&2
+          if [[ ${#archives[@]} -ne 8 ]]; then
+            echo "Expected eight CLI archives, found ${#archives[@]}" >&2
             exit 1
           fi
           gh release upload --repo "$GITHUB_REPOSITORY" -- "$RELEASE_TAG" "${archives[@]}"

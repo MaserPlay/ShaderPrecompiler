@@ -1,3 +1,15 @@
+# ShaderPrecompiler
+
+This is an library / app that converts c-like language with [this macros and attributes](#shader-api) to glsl/gles shader, and minimizate it.
+
+# Quick start
+
+If you want use this project as app, download app from latest release. And Run it with [following arguments](#argument-api). E.g. `ShaderPrecompiler.exe -if water.c -of water.frag -ol GLSL -st FRAGMENT`
+
+Or if you want to use this project as library, download the code from latest release or from latest tag. Or [using cmake](#Download-using-Cmake)
+
+You can find examples in [ docs/examples ](docs/examples)
+
 # Argument api
 **You can get by `-h` argument**
 ```
@@ -29,9 +41,35 @@ Optional arguments:
 - `__RANDOM_INT__` macro of random int, that calcs in precompiler
 - `__RANDOM_FLOAT__` macro of random float, that calcs in precompiler
 
+# Download using Cmake
+```cmake
+cmake_minimum_required (VERSION 3.21)
+
+set(CMAKE_CXX_STANDARD 23)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+PROJECT(myproject)
+
+# fetch latest argparse
+include(FetchContent)
+FetchContent_Declare(
+    ShaderPrecompiler
+    GIT_REPOSITORY https://github.com/MaserPlay/ShaderPrecompiler.git
+    GIT_TAG v0.2
+)
+FetchContent_MakeAvailable(ShaderPrecompiler)
+
+add_executable(myproject main.cpp)
+target_link_libraries(myproject ShaderPrecompiler::Core)
+```
+There are many cmake targets: 
+- `ShaderPrecompiler::Core` Core lib
+- `ShaderPrecompiler::Validator` Validator (glslang https://github.com/KhronosGroup/glslang) addon. This lib compilates if `INCLUDE_VALIDATOR` option is ON.
+
 # Style Guide
 - All header files should have `#pragma once` guards to prevent multiple inclusion.
 - With few exceptions, place code in a namespace reflect module structure (e.g. `precompiler`, ... ).
+- Use c++23 features
 ## Function using
 - Raw `new` / `delete` usage is discouraged. Prefer smart pointers.
 - You must use `constexpr`, not `#define`
@@ -46,7 +84,6 @@ Optional arguments:
 - All namespaces must have `snake_case` naming style
 - Constants (constexpr variables) must have `UPPER_SNAKE_CASE` naming style
 - Values in `enum class` must have `UPPER_SNAKE_CASE` naming style
-- Private member variables and functions may use trailing underscore (`_`).
 ## File locations and names
 - Every header file does must have `.hpp` extension
 - Every source file does must have `.cpp` extension
