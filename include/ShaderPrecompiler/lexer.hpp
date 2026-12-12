@@ -93,7 +93,7 @@ namespace shader_precompiler::lexer {
 		}
 		std::optional<Token> get() {
 			if (lookahead.has_value()) {
-				auto&& token = std::move(lookahead);
+				auto token = std::move(lookahead);
 				lookahead.reset();
 				return token;
 			}

@@ -11,14 +11,14 @@
 using namespace shader_precompiler;
 using namespace shader_precompiler::lexer;
 
-std::optional<std::reference_wrapper<shader_precompiler::lexer::Token>> shader_precompiler::precompiler::PrecompilerLexerStream::nextTokenCurrentMacro() {
+std::optional<shader_precompiler::lexer::Token> shader_precompiler::precompiler::PrecompilerLexerStream::nextTokenCurrentMacro() {
 
 	if (insertDefine) {
-		auto& currentMacro = defines.at(insertDefine->macroName);
+		auto& currentMacro = insertDefine->tokens;
 		auto defineSize = currentMacro.size();
-		auto& nextToken = currentMacro.at(insertDefine->tokenNum);
+		auto nextToken = currentMacro.at(insertDefine->tokenNum);
 
-		if (defineSize <= insertDefine->tokenNum++) { // lastToken
+		if (defineSize <= ++insertDefine->tokenNum) { // lastToken
 			insertDefine = std::nullopt;
 		}
 
@@ -76,9 +76,9 @@ std::optional<shader_precompiler::lexer::Token> shader_precompiler::precompiler:
 		}
 
 		if (lastToken->type == shader_precompiler::lexer::Token::Type::Directive) {
-			auto nextToken = currentStream().get().value();
+			auto nextToken = currentStream().get();
 			if (startLine) {
-				handleDirective(nextToken);
+				handleDirective(*nextToken);
 			}
 			startLine = true;
 			continue;
@@ -93,18 +93,16 @@ std::optional<shader_precompiler::lexer::Token> shader_precompiler::precompiler:
 
 			if (auto currentMacro = nextCurrentMacro(*lastToken); !currentMacro.empty()) {
 
-				auto defineSize = currentMacro.size();
-				if (defineSize == 0) {
+				if (currentMacro.size() == 0) {
 					printError(shader_precompiler::Error::Level::INFO, shader_precompiler::Error::ErrorCodes::DELETING_BY_DEFINE, shader_precompiler::Error::makeStore(lastToken->text), *lastToken);
 				}
-				else if (defineSize >= 2) {
-					insertDefine = InsertDefine{};
-					insertDefine->macroName = lastToken->text;
-					insertDefine->tokenNum++;
-					startLine = false;
-					return currentMacro.at(0);
-				}
 				else {
+					if (currentMacro.size() != 1) {
+						insertDefine = InsertDefine{
+							.tokens = currentMacro,
+							.tokenNum = 1
+						};
+					}
 					startLine = false;
 					return currentMacro.at(0);
 				}

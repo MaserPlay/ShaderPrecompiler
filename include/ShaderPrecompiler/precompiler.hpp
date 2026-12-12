@@ -36,7 +36,7 @@ namespace shader_precompiler::precompiler {
 			deleteNestedIfDefs; // How many nested code we need to delete?
 
 		struct InsertDefine {
-			std::string macroName;
+			std::vector<shader_precompiler::lexer::Token> tokens;
 			std::size_t tokenNum {0};
 		};
 		std::optional<InsertDefine> insertDefine;
@@ -74,7 +74,7 @@ namespace shader_precompiler::precompiler {
 
 		void skipToNewLine();
 
-		std::optional<std::reference_wrapper<shader_precompiler::lexer::Token>> nextTokenCurrentMacro();
+		std::optional<shader_precompiler::lexer::Token> nextTokenCurrentMacro();
 
 		std::vector<shader_precompiler::lexer::Token> nextCurrentMacro(shader_precompiler::lexer::Token);
 
