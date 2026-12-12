@@ -150,7 +150,7 @@ namespace shader_precompiler::lexer {
 			return Token(type, text, line, column);
 		}
 		Token readIdentifier();
-		Token readNumber(std::string prefix = "");
+		Token readNumber(std::string_view prefix = "");
 		Token readSymbol(std::string prefix = "");
 		Token readOperator(std::string prefix = "");
 		Token readDirective();

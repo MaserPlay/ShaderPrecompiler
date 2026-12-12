@@ -1,6 +1,10 @@
 #include "ast.hpp"
 
 #include <limits>
+#include <ranges>
+#include <algorithm>
+#include <charconv>
+#include <iomanip>
 
 #include "utils/unique_ptr_casts.hpp"
 
@@ -129,6 +133,43 @@ std::unique_ptr<shader_precompiler::ast::nodes::Return> shader_precompiler::ast:
 
 	return (return_);
 }
+std::unique_ptr<shader_precompiler::ast::nodes::NumberExpr> shader_precompiler::ast::AstParser::parseNumber(shader_precompiler::lexer::Token token) {
+	bool isFloat = std::ranges::any_of(token.text, [](const char& ch) {return ch == '.' || std::tolower(ch) == 'e'; });
+	
+	shader_precompiler::ast::nodes::NumberExpr::Number num{};
+	auto tryParse = [&token, &num, this]<typename T>
+		requires std::integral<T> || std::floating_point<T>
+		(T start) {
+		num = start;
+		auto [ptr, ec] = std::from_chars(token.text.data(), token.text.data() + token.text.size(), std::get<T>(num));
+
+		if (ptr != (token.text.data() + token.text.size())) 
+		{
+			printError(shader_precompiler::Error::Level::ERROR, shader_precompiler::Error::ErrorCodes::PARSED_NOT_ALL_NUMBER, shader_precompiler::Error::makeStore(std::string(ptr)), token);
+		} 
+		else if (ec == std::errc::invalid_argument)
+		{
+			printError(shader_precompiler::Error::Level::ERROR, shader_precompiler::Error::ErrorCodes::IS_NOT_A_NUMBER, shader_precompiler::Error::makeStore(), token);
+		}
+		else if (ec == std::errc::result_out_of_range)
+		{
+			printError(shader_precompiler::Error::Level::ERROR, shader_precompiler::Error::ErrorCodes::LARGER_THAN_NUMBER, shader_precompiler::Error::makeStore(), token);
+		}
+	};
+
+	if (isFloat) {
+		tryParse(0.f);
+	}
+	else {
+		tryParse(std::size_t(0));
+	}
+
+	auto ret = std::make_unique<
+		shader_precompiler::ast::nodes::NumberExpr
+	>(num);
+	ret->location = token.location;
+	return ret;
+}
 std::unique_ptr<shader_precompiler::ast::nodes::Node> shader_precompiler::ast::AstParser::parseSingle() {
 	auto token = from.peek();
 	std::unique_ptr<shader_precompiler::ast::nodes::Node> ret = NULL;
@@ -137,17 +178,7 @@ std::unique_ptr<shader_precompiler::ast::nodes::Node> shader_precompiler::ast::A
 		from.get();
 
 		if (token->type == shader_precompiler::lexer::Token::Type::Number) {
-			if (token->text.find('.') != std::string::npos) { // hasDot
-				ret = std::make_unique<
-					shader_precompiler::ast::nodes::NumberExpr
-				>(std::stof(token->text));
-			}
-			else {
-				ret = std::make_unique<
-					shader_precompiler::ast::nodes::NumberExpr
-				>(std::size_t(std::stoull(token->text)));
-			}
-			ret->location = token->location;
+			ret = std::move(parseNumber(*token));
 		}
 		else {
 			ret = std::make_unique<

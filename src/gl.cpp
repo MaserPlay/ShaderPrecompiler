@@ -37,7 +37,7 @@ void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::CodeBl
 		out << ";";
 		insertNewLineNotMinimizate(indent);
 	}
-	insertNewLineNotMinimizate(indent--);
+	insertNewLineNotMinimizate(--indent);
 	out << "}";
 }
 void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::Identifier& node) {
@@ -101,13 +101,18 @@ void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::Variab
 	node.name->accept(*this);
 }
 void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::IfElse& node) {
-	out << "if(";
+	out << "if";
+	insertSpaceNotMinimizate();
+	out << "(";
+	insertSpaceNotMinimizate();
 	node.ifCondition->accept(*this);
+	insertSpaceNotMinimizate();
 	out << ")";
 	insertNewLineNotMinimizate(indent);
 
 	node.thenBranch->accept(*this);
 	if (node.elseBranch != NULL) {
+		insertSpaceNotMinimizate();
 		out << "else";
 		insertNewLineNotMinimizate(indent);
 
@@ -172,17 +177,24 @@ void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::Operat
 		childOp && needBrackets(node.op, childOp->op, false)
 		) {
 		out << "(";
+		insertSpaceNotMinimizate();
 		node.left->accept(*this);
+		insertSpaceNotMinimizate();
 		out << ")";
+		insertSpaceNotMinimizate();
 	}
 	else {
 		node.left->accept(*this);
+		insertSpaceNotMinimizate();
 	}
 
 	if (node.op == shader_precompiler::ast::nodes::Operator::Type::INDEX) {
 		out << "[";
+		insertSpaceNotMinimizate();
 		node.right->accept(*this);
+		insertSpaceNotMinimizate();
 		out << "]";
+		insertSpaceNotMinimizate();
 	}
 	else {
 		out << shader_precompiler::ast::nodes::Operator::operatorTypeToString(node.op);
@@ -192,10 +204,14 @@ void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::Operat
 			childOp && needBrackets(node.op, childOp->op, true)
 			) {
 			out << "(";
+			insertSpaceNotMinimizate();
 			node.right->accept(*this);
+			insertSpaceNotMinimizate();
 			out << ")";
+			insertSpaceNotMinimizate();
 		}
 		else {
+			insertSpaceNotMinimizate();
 			node.right->accept(*this);
 		}
 
@@ -206,31 +222,37 @@ void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::FuncDe
 	out << " ";
 	node.name->accept(*this);
 	out << "(";
+	insertSpaceNotMinimizate();
 	bool placeComma = false;
 	for (auto& param : node.params)
 	{
 		if (placeComma) {
 			out << ",";
+			insertSpaceNotMinimizate();
 		}
 		param->type->accept(*this);
 		out << " ";
 		param->name->accept(*this);
 		placeComma = true;
 	}
+	insertSpaceNotMinimizate();
 	out << ")";
 }
 void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::FuncCall& node) {
 	node.name->accept(*this);
 	out << "(";
+	insertSpaceNotMinimizate();
 	bool placeComma = false;
 	for (auto& param : node.params)
 	{
 		if (placeComma) {
 			out << ",";
+			insertSpaceNotMinimizate();
 		}
 		param->accept(*this);
 		placeComma = true;
 	}
+	insertSpaceNotMinimizate();
 	out << ")";
 }
 void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::Func& node) {

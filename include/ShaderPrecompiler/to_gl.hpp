@@ -32,6 +32,11 @@ namespace shader_precompiler {
 				}
 			}
 		}
+		void insertSpaceNotMinimizate() {
+			if (!minimizate) {
+				out << " ";
+			}
+		}
 	public:
 		enum class Type {
 			GLSL,

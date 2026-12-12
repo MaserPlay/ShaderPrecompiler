@@ -44,6 +44,16 @@ TEST(AstTests, SimplyExpression) {
 	ASSERT_TRUE_AST(rightTree, tree);
 }
 
+TEST(AstTests, CompressedWithENumber) {
+	auto tree = processAst("1e4;");
+
+	auto rightTree = makeVector<shader_precompiler::ast::nodes::Node>(
+		std::make_unique< shader_precompiler::ast::nodes::NumberExpr>(float(10000.0))
+	);
+
+	ASSERT_TRUE_AST(rightTree, tree);
+}
+
 TEST(AstTests, RightOperationOrderExpression) {
 	auto tree = processAst("int a = 2+(2*2);");
 

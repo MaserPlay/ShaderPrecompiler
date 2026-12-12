@@ -439,7 +439,9 @@ namespace shader_precompiler::ast {
 		};
 
 		struct NumberExpr : Node {
-			std::variant<float, std::size_t> value;
+			using Number = std::variant<float, std::size_t>;
+			Number value;
+			NumberExpr(Number v) : value(v) {}
 			NumberExpr(float v) : value(v) {}
 			NumberExpr(std::size_t v) : value(v) {}
 
@@ -544,6 +546,7 @@ namespace shader_precompiler::ast {
 			return std::move(expr);
 		}
 		std::unique_ptr<nodes::Node> parseSingle();
+		std::unique_ptr<nodes::NumberExpr> parseNumber(shader_precompiler::lexer::Token token);
 		std::unique_ptr<nodes::Return> parseReturn(shader_precompiler::lexer::Token fallbackToken);
 		std::unique_ptr<nodes::Node> parsePrimary();
 		std::unique_ptr<nodes::Node> parseIfElse();

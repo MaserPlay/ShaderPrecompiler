@@ -4,15 +4,15 @@
 #include <ranges>
 #include <algorithm>
 
-bool isOperator(char sym) {
+static bool isOperator(char sym) {
 	return std::ranges::any_of(std::string("+-*/=%&^|!?<>.[]"), [sym](const char& this_char) {return this_char == sym; });
 }
 
-bool isSymbol(char sym) {
+static bool isSymbol(char sym) {
 	return std::ranges::any_of(std::string(";,(){}\""), [sym](const char& this_char) {return this_char == sym; });
 }
 
-bool isIdentifier(char sym) {
+static bool isIdentifier(char sym) {
 	return std::ranges::any_of(std::string("_$"), [sym](const char& this_char) {return this_char == sym; }) || std::isalpha(sym);
 }
 
@@ -105,26 +105,61 @@ shader_precompiler::lexer::Token shader_precompiler::lexer::LexerStream::readCom
 
 	return createToken(Token::Type::Comment, buffer);
 }
-shader_precompiler::lexer::Token shader_precompiler::lexer::LexerStream::readNumber(std::string prefix) {
-	std::string buffer = prefix;
+shader_precompiler::lexer::Token shader_precompiler::lexer::LexerStream::readNumber(std::string_view prefix) {
+	std::string buffer(prefix);
 	bool wasDot = prefix.find('.') != std::string::npos;
+	bool wasNumber = std::ranges::any_of(buffer, std::isdigit);
+
+	auto createTkn = [&buffer, this]() {return createToken(Token::Type::Number, buffer); };
+
+	char next = peekChar();
 
 	while (!eof()) {
-		char c = peekChar();
+		next = peekChar();
 
-		if (c == '.') {
+		if (next == '.') {
 			if (wasDot) {
 				break;
 			}
 			wasDot = true;
-		} else if (!std::isdigit(c)) {
+		} else if (!std::isdigit(next)) {
 			break;
-		} 
+		}
+
+		wasNumber = true;
+		buffer += getChar();
+	}
+
+	if (eof()) {
+		return createTkn();
+	}
+
+	next = peekChar();
+	if (std::tolower(next) != 'e') {
+		return createTkn();
+	}
+	buffer += getChar();
+
+	next = peekChar();
+	if (std::tolower(next) == '-' || std::tolower(next) == '+') {
+		buffer += getChar();
+	}
+
+	next = peekChar();
+	if (!std::isdigit(next)) {
+		printError(Error::Level::ERROR, Error::ErrorCodes::NO_NUMBER_AFTER_E, Error::makeStore(), Location(line, column));
+	}
+	while (!eof()) {
+		next = peekChar();
+
+		if (!std::isdigit(next)) {
+			break;
+		}
 
 		buffer += getChar();
 	}
 
-	return createToken(Token::Type::Number, buffer);
+	return createTkn();
 }
 
 shader_precompiler::lexer::Token shader_precompiler::lexer::LexerStream::readIdentifier() {

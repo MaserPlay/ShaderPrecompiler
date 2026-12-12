@@ -8,6 +8,11 @@ const std::map<shader_precompiler::Error::ErrorCodes, std::string> EN_MESSAGES
     },
 
     {
+        shader_precompiler::Error::ErrorCodes::NO_NUMBER_AFTER_E,
+        "Expected digits in the exponent"
+    },
+
+    {
         shader_precompiler::Error::ErrorCodes::LEVEL_DIRECTIVE,
         "{}"
     },
@@ -26,6 +31,10 @@ const std::map<shader_precompiler::Error::ErrorCodes, std::string> EN_MESSAGES
     {
         shader_precompiler::Error::ErrorCodes::CANT_OPEN_FILE,
         "Can`t open file '{}'"
+    },
+    {
+        shader_precompiler::Error::ErrorCodes::UNEXPECTED_TOKEN_AFTER_INCLUDE,
+        "Unexpected token after #include <>"
     },
     {
         shader_precompiler::Error::ErrorCodes::TOKENS_AFTER_DIRECTIVE_AND_BEFORE_NEW_LINE,
@@ -50,6 +59,18 @@ const std::map<shader_precompiler::Error::ErrorCodes, std::string> EN_MESSAGES
     {
         shader_precompiler::Error::ErrorCodes::TYPE_ALONE,
         "Type alone '{}'"
+    },
+    {
+        shader_precompiler::Error::ErrorCodes::IS_NOT_A_NUMBER,
+        "Is not a number"
+    },
+    {
+        shader_precompiler::Error::ErrorCodes::LARGER_THAN_NUMBER,
+        "Larger than number"
+    },
+    {
+        shader_precompiler::Error::ErrorCodes::PARSED_NOT_ALL_NUMBER,
+        "Parsed not all number. Unexpected: {}"
     },
     {
         shader_precompiler::Error::ErrorCodes::UNDEFINDED_TYPE,
@@ -111,4 +132,8 @@ std::string shader_precompiler::locales::getString(shader_precompiler::locales::
     catch (...) {
         return "invalid localization";
     }
+}
+
+bool shader_precompiler::locales::canBeTranslated(shader_precompiler::locales::Locales locale, shader_precompiler::Error::ErrorCodes code) {
+    return EN_MESSAGES.contains(code);
 }

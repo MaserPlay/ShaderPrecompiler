@@ -13,4 +13,5 @@ namespace shader_precompiler::locales {
     };
 
     std::string getString(Locales locale, shader_precompiler::Error::ErrorCodes code);
+    bool canBeTranslated(Locales locale, shader_precompiler::Error::ErrorCodes code);
 };

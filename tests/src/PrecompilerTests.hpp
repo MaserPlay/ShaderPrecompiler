@@ -5,147 +5,219 @@
 #include "precompiler.hpp"
 #include "diagnostic_reporters.hpp"
 
-struct OpenFileStruct : public shader_precompiler::precompiler::BaseOpenFileStruct {
-	std::unique_ptr<std::istringstream> in;
-	std::unique_ptr< shader_precompiler::lexer::BaseLexerStream> str;
-	shader_precompiler::lexer::BaseLexerStream& getStream() override {
-		return *str;
-	};
-};
+namespace tests::precompiler {
 
-static inline std::unique_ptr<shader_precompiler::precompiler::BaseOpenFileStruct> fileFactory(std::filesystem::path path, shader_precompiler::IDiagnosticReporter& rep) {
-	if (path.filename() == "number.txt") {
-		auto str = std::make_unique< OpenFileStruct>();
-		str->in = std::make_unique<std::istringstream>("#define NUMBER 1");   // создаём поток из строки
-		str->str = std::make_unique<shader_precompiler::lexer::LexerStream>(*str->in, rep);
-		return std::move(str);
-	}
-	return NULL;
-}
+	using namespace shader_precompiler::lexer;
 
-static std::vector<shader_precompiler::lexer::Token> processPrecompiler(std::string base) {
-	std::istringstream iss(base);   // создаём поток из строки
-	shader_precompiler::PrintDiagnostic printDia(shader_precompiler::locales::Locales::ENGLISH);
-
-	shader_precompiler::lexer::LexerStream tokenStream( iss, printDia );
-
-	shader_precompiler::precompiler::OpenFileFactory preFact =
-		[&printDia](std::filesystem::path path) {
-		return fileFactory(path, printDia);
+	struct OpenFileStruct : public shader_precompiler::precompiler::BaseOpenFileStruct {
+		std::unique_ptr<std::istringstream> in;
+		std::unique_ptr< shader_precompiler::lexer::BaseLexerStream> str;
+		shader_precompiler::lexer::BaseLexerStream& getStream() override {
+			return *str;
 		};
+	};
 
-	shader_precompiler::precompiler::PrecompilerLexerStream afterPreprocessor( tokenStream, printDia, preFact, shader_precompiler::precompiler::Context{});
-
-	std::vector<shader_precompiler::lexer::Token> outputVector{};
-
-	while (auto next = afterPreprocessor.get()) {
-		outputVector.push_back(*next);
+	static inline std::unique_ptr<shader_precompiler::precompiler::BaseOpenFileStruct> fileFactory(std::filesystem::path path, shader_precompiler::IDiagnosticReporter& rep) {
+		if (path.filename() == "number.txt") {
+			auto str = std::make_unique< OpenFileStruct>();
+			str->in = std::make_unique<std::istringstream>("#define NUMBER 1");   // создаём поток из строки
+			str->str = std::make_unique<shader_precompiler::lexer::LexerStream>(*str->in, rep);
+			return std::move(str);
+		}
+		return NULL;
 	}
-	return outputVector;
-}
 
-TEST(PrecompilerTests, EmptyInput)
-{
-	auto tokens = processPrecompiler("");
-	ASSERT_SIZE(tokens, 0)
-}
+	static std::vector<shader_precompiler::lexer::Token> processPrecompiler(std::string base) {
+		std::istringstream iss(base);   // создаём поток из строки
+		shader_precompiler::PrintDiagnostic printDia(shader_precompiler::locales::Locales::ENGLISH);
 
-TEST(PrecompilerTests, SimplyExpression) {
-	auto tokens = processPrecompiler("a = 2");
+		shader_precompiler::lexer::LexerStream tokenStream(iss, printDia);
 
-	ASSERT_SIZE(tokens, 3)
+		shader_precompiler::precompiler::OpenFileFactory preFact =
+			[&printDia](std::filesystem::path path) {
+			return fileFactory(path, printDia);
+			};
 
-	EXPECT_TEXT(tokens[0], "a")
-	EXPECT_TEXT(tokens[1], "=")
-	EXPECT_TEXT(tokens[2], "2")
+		shader_precompiler::precompiler::PrecompilerLexerStream afterPreprocessor(tokenStream, printDia, preFact, shader_precompiler::precompiler::Context{});
 
-	EXPECT_TYPE(tokens[0], shader_precompiler::lexer::Token::Type::Identifier)
-	EXPECT_TYPE(tokens[1], shader_precompiler::lexer::Token::Type::Operator)
-	EXPECT_TYPE(tokens[2], shader_precompiler::lexer::Token::Type::Number)
-}
+		std::vector<shader_precompiler::lexer::Token> outputVector{};
 
-TEST(PrecompilerTests, SimplyExpressionInclude) {
-	auto tokens = processPrecompiler("#include \"number.txt\"\na = NUMBER");
+		while (auto next = afterPreprocessor.get()) {
+			outputVector.push_back(*next);
+		}
+		return outputVector;
+	}
 
-	ASSERT_SIZE(tokens, 3)
+	struct Params {
+		std::string input;
+		std::vector<Token> tokens;
+	};
 
-		EXPECT_TEXT(tokens[0], "a")
-		EXPECT_TEXT(tokens[1], "=")
-		EXPECT_TEXT(tokens[2], "1")
+	class PrecompilerTokenTest : public ::testing::TestWithParam<Params> {};
 
-		EXPECT_TYPE(tokens[0], shader_precompiler::lexer::Token::Type::Identifier)
-		EXPECT_TYPE(tokens[1], shader_precompiler::lexer::Token::Type::Operator)
-		EXPECT_TYPE(tokens[2], shader_precompiler::lexer::Token::Type::Number)
-}
+	TEST_P(PrecompilerTokenTest, Test)
+	{
+		const auto& [input, tokensExpected] = GetParam();
+		auto tokensCheck = processPrecompiler(input);
 
-TEST(PrecompilerTests, PreserveSimpleCode)
-{
-	auto tokens = processPrecompiler("void main() {//tetettet\ngl_Position = vec4(1.0);\n}");
-	ASSERT_SIZE(tokens, 13)
-}
+		ASSERT_EQ(tokensCheck.size(), tokensExpected.size()) << ::testing::PrintToString(tokensToDebugStrings(tokensCheck));
+		for (const auto& [expected, check] : std::views::zip(tokensExpected, tokensCheck))
+		{
+			EXPECT_EQ(expected.text, check.text) << ::testing::PrintToString(check.toDebugString());
+			EXPECT_EQ(expected.type, check.type) << ::testing::PrintToString(check.toDebugString());
+		}
+	}
 
-TEST(PrecompilerTests, RemoveExtraNewLines)
-{
-	auto tokens = processPrecompiler("void main() {\n\n\n"
-		"gl_Position = vec4(1.0);\n\n"
-		"}\n");
+	INSTANTIATE_TEST_SUITE_P(
+		Precompiler,
+		PrecompilerTokenTest,
+		testing::Values(
+			Params("1e4 1E-4 1e+12", {
+					Token(Token::Type::Number, "1e4"),
+					Token(Token::Type::Number, "1E-4"),
+					Token(Token::Type::Number, "1e+12")
+				}),
+			Params("", {}),
+			Params(R"(
+			#ifdef UNKNOWN_DEFINE
+			vec3 light = vec3(1.0);
+			#endif
+			)", {}),
+			Params(R"(
+#define TEST
 
-	ASSERT_SIZE(tokens, 13)
-}
+#ifndef TEST
+#ifndef NOT_FOUND
+text
+#endif
+#endif
+)", {}),
+Params(R"(
+#define TEST
 
-TEST(PrecompilerTests, ProcessDefine)
-{
-	auto tokens = processPrecompiler(R"(
+#ifndef NOT_FOUND
+#ifndef TEST
+text
+#endif
+#endif
+)", {}),
+Params(R"(
+#define TEST
+#undef TEST
+
+#ifdef TEST
+int value = 1;
+#endif
+)", {}),
+			Params("a = 2", {
+					Token(Token::Type::Identifier, "a"),
+					Token(Token::Type::Operator, "="),
+					Token(Token::Type::Number, "2"),
+				}
+			),
+			Params(R"(
+#define TEST text 2 3
+TEST
+#warning warning works!!!
+#pragma
+)", {
+					Token(Token::Type::Identifier, "text"),
+					Token(Token::Type::Number, "2"),
+					Token(Token::Type::Number, "3"),
+				}
+				),
+			Params("#include \"number.txt\"\na = NUMBER", {
+					Token(Token::Type::Identifier, "a"),
+					Token(Token::Type::Operator, "="),
+					Token(Token::Type::Number, "1"),
+				}
+			),
+			Params(R"(
 #define USE_LIGHT
 
 #ifdef USE_LIGHT
 vec3 light = vec3(1.0);
 #endif
-)");
-
-	ASSERT_SIZE(tokens, 8)
-
-	EXPECT_TEXT(tokens[0], "vec3")
-	EXPECT_TEXT(tokens[1], "light")
-	EXPECT_TEXT(tokens[2], "=")
-	EXPECT_TEXT(tokens[3], "vec3")
-	EXPECT_TEXT(tokens[4], "(")
-	EXPECT_TEXT(tokens[5], "1.0")
-	EXPECT_TEXT(tokens[6], ")")
-	EXPECT_TEXT(tokens[7], ";")
-}
-
-TEST(PrecompilerTests, RemoveDisabledIfdef)
-{
-	auto tokens = processPrecompiler(R"(
-#ifdef UNKNOWN_DEFINE
-vec3 light = vec3(1.0);
-#endif
-)");
-
-	ASSERT_SIZE(tokens, 0)
-}
-
-TEST(PrecompilerTests, ProcessIfndef)
-{
-	auto tokens = processPrecompiler(R"(
+)", {
+					Token(Token::Type::Identifier, "vec3"),
+					Token(Token::Type::Identifier, "light"),
+					Token(Token::Type::Operator, "="),
+					Token(Token::Type::Identifier, "vec3"),
+					Token(Token::Type::Symbol, "("),
+					Token(Token::Type::Number, "1.0"),
+					Token(Token::Type::Symbol, ")"),
+					Token(Token::Type::Symbol, ";"),
+				}
+				),
+			Params(R"(
 #ifndef DISABLED
 float value = 1.0;
 #endif
-)");
+)", {
+					Token(Token::Type::Identifier, "float"),
+					Token(Token::Type::Identifier, "value"),
+					Token(Token::Type::Operator, "="),
+					Token(Token::Type::Number, "1.0"),
+					Token(Token::Type::Symbol, ";"),
+				}
+				),
+			Params(R"(
+#define A
+#define B
 
-	ASSERT_SIZE(tokens, 5)
+#ifdef A
+    #ifdef B
+        int value = 1;
+    #endif
+#endif
+)", {
+					Token(Token::Type::Identifier, "int"),
+					Token(Token::Type::Identifier, "value"),
+					Token(Token::Type::Operator, "="),
+					Token(Token::Type::Number, "1"),
+					Token(Token::Type::Symbol, ";"),
+				}
+				),
+			Params(R"(
+#define TEST text
+#define TEST_TWO TEST
+TEST_TWO
+)", {
+					Token(Token::Type::Identifier, "text")
+				}
+				),
+			Params(R"(
+#define MAX 100
+int MAXIMUM = MAX;
+)", {
+					Token(Token::Type::Identifier, "int"),
+					Token(Token::Type::Identifier, "MAXIMUM"),
+					Token(Token::Type::Operator, "="),
+					Token(Token::Type::Number, "100"),
+					Token(Token::Type::Symbol, ";"),
+				}
+				)
+		)
+	);
 
-	EXPECT_TEXT(tokens[0], "float")
-	EXPECT_TEXT(tokens[1], "value")
-	EXPECT_TEXT(tokens[2], "=")
-	EXPECT_TEXT(tokens[3], "1.0")
-	EXPECT_TEXT(tokens[4], ";")
-}
+	TEST(PrecompilerTests, PreserveSimpleCode)
+	{
+		auto tokens = processPrecompiler("void main() {//tetettet\ngl_Position = vec4(1.0);\n}");
+		ASSERT_SIZE(tokens, 13)
+	}
 
-TEST(PrecompilerTests, ProcessElse)
-{
-	auto tokens = processPrecompiler(R"(
+	TEST(PrecompilerTests, RemoveExtraNewLines)
+	{
+		auto tokens = processPrecompiler("void main() {\n\n\n"
+			"gl_Position = vec4(1.0);\n\n"
+			"}\n");
+
+		ASSERT_SIZE(tokens, 13)
+	}
+
+	TEST(PrecompilerTests, ProcessElse)
+	{
+		auto tokens = processPrecompiler(R"(
 #define MOBILE
 
 #ifdef MOBILE
@@ -155,120 +227,10 @@ precision highp float;
 #endif
 )");
 
-	ASSERT_SIZE(tokens, 4)
+		ASSERT_SIZE(tokens, 4)
 
-	EXPECT_TEXT(tokens[0], "precision")
-	EXPECT_TEXT(tokens[1], "mediump")
-	EXPECT_TEXT(tokens[2], "float")
-}
-
-TEST(PrecompilerTests, NestedIfdefs)
-{
-	auto tokens = processPrecompiler(R"(
-#define A
-#define B
-
-#ifdef A
-    #ifdef B
-        int value = 1;
-    #endif
-#endif
-)");
-
-	ASSERT_SIZE(tokens, 5)
-
-	EXPECT_TEXT(tokens[0], "int")
-	EXPECT_TEXT(tokens[1], "value")
-	EXPECT_TEXT(tokens[2], "=")
-	EXPECT_TEXT(tokens[3], "1")
-	EXPECT_TEXT(tokens[4], ";")
-}
-
-TEST(PrecompilerTests, UndefMacro)
-{
-	auto tokens = processPrecompiler(R"(
-#define TEST
-#undef TEST
-
-#ifdef TEST
-int value = 1;
-#endif
-)");
-
-	ASSERT_SIZE(tokens, 0)
-}
-
-TEST(PrecompilerTests, DefineReplaceWork)
-{
-	auto tokens = processPrecompiler(R"(
-#define TEST text 2 3
-TEST
-#warning warning works!!!
-#pragma
-)");
-
-	ASSERT_SIZE(tokens, 3)
-
-	EXPECT_TEXT(tokens[0], "text")
-	EXPECT_TYPE(tokens[0], shader_precompiler::lexer::Token::Type::Identifier)
-}
-
-TEST(PrecompilerTests, ReplaceNestedDefines)
-{
-	auto tokens = processPrecompiler(R"(
-#define TEST text
-#define TEST_TWO TEST
-TEST_TWO
-)");
-
-	ASSERT_SIZE(tokens, 1)
-
-	EXPECT_TEXT(tokens[0], "text")
-	EXPECT_TYPE(tokens[0], shader_precompiler::lexer::Token::Type::Identifier)
-}
-
-TEST(PrecompilerTests, RightDefineReplaceWork)
-{
-	auto tokens = processPrecompiler(R"(
-#define MAX 100
-int MAXIMUM = MAX;
-)");
-
-	ASSERT_SIZE(tokens, 5)
-
-	EXPECT_TEXT(tokens[0], "int")
-	EXPECT_TEXT(tokens[1], "MAXIMUM")
-	EXPECT_TEXT(tokens[2], "=")
-	EXPECT_TEXT(tokens[3], "100")
-	EXPECT_TEXT(tokens[4], ";")
-}
-
-TEST(PrecompilerTests, NestedFalseTrueIfdefs)
-{
-	auto tokens = processPrecompiler(R"(
-#define TEST
-
-#ifndef NOT_FOUND
-#ifndef TEST
-text
-#endif
-#endif
-)");
-
-	ASSERT_SIZE(tokens, 0)
-}
-
-TEST(PrecompilerTests, NestedTrueFalseIfdefs)
-{
-	auto tokens = processPrecompiler(R"(
-#define TEST
-
-#ifndef TEST
-#ifndef NOT_FOUND
-text
-#endif
-#endif
-)");
-
-	ASSERT_SIZE(tokens, 0)
+			EXPECT_TEXT(tokens[0], "precision")
+			EXPECT_TEXT(tokens[1], "mediump")
+			EXPECT_TEXT(tokens[2], "float")
+	}
 }

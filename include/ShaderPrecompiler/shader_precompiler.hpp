@@ -41,6 +41,7 @@ namespace shader_precompiler {
 		enum class ErrorCodes {
 			// LEXER
 			UNEXPECTED_CHAR = 1000,
+			NO_NUMBER_AFTER_E,
 
 			//PRECOMPILER
 			DELETING_BY_DEFINE = 2000,
@@ -59,6 +60,9 @@ namespace shader_precompiler {
 			NO_CLOSE_BRACKET_TOKEN,
 			MISSING_PERIOD_COMMA,
 			TYPE_ALONE,
+			IS_NOT_A_NUMBER,
+			LARGER_THAN_NUMBER,
+			PARSED_NOT_ALL_NUMBER,
 
 			//SEMANTIC
 			UNDEFINDED_TYPE = 4000,
