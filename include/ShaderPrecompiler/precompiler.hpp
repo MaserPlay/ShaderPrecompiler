@@ -42,7 +42,7 @@ namespace shader_precompiler::precompiler {
 		std::optional<InsertDefine> insertDefine;
 
 		void handleDirective(const shader_precompiler::lexer::Token& tok);
-		inline bool needSkipCode() { return deleteNestedIfDefs != 0; }
+		inline bool needSkipCode() const { return deleteNestedIfDefs != 0; }
 
 		bool endOfCurrentFile() {
 			while (!includeStack.empty()) {
@@ -73,6 +73,10 @@ namespace shader_precompiler::precompiler {
 		}
 
 		void skipToNewLine();
+
+		std::optional<std::reference_wrapper<shader_precompiler::lexer::Token>> nextTokenCurrentMacro();
+
+		std::vector<shader_precompiler::lexer::Token> nextCurrentMacro(shader_precompiler::lexer::Token);
 
 		void readFileInclude(std::filesystem::path filepath, shader_precompiler::Location location);
 		// return - isSucces?

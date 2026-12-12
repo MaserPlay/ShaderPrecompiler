@@ -46,6 +46,8 @@ namespace shader_precompiler::lexer {
 			/// </summary>
 			String
 		};
+		Token(Type type, std::string text, Location loc) :
+			type(type), text(text), location(loc) {}
 		Token(Type type, std::string text, std::size_t line, std::size_t column) :
 			type(type), text(text), location(Location(line, column)) {}
 
@@ -91,7 +93,7 @@ namespace shader_precompiler::lexer {
 		}
 		std::optional<Token> get() {
 			if (lookahead.has_value()) {
-				auto token = std::move(lookahead);
+				auto&& token = std::move(lookahead);
 				lookahead.reset();
 				return token;
 			}

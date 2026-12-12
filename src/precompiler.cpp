@@ -4,25 +4,62 @@
 #include <vector>
 #include <map>
 #include <string>
+#include <random>
 
 #include "utils/string_utils.hpp"
 
-std::optional<shader_precompiler::lexer::Token> shader_precompiler::precompiler::PrecompilerLexerStream::next() {
+using namespace shader_precompiler;
+using namespace shader_precompiler::lexer;
+
+std::optional<std::reference_wrapper<shader_precompiler::lexer::Token>> shader_precompiler::precompiler::PrecompilerLexerStream::nextTokenCurrentMacro() {
 
 	if (insertDefine) {
-		auto defineSize = defines.at(insertDefine->macroName).size();
-		auto nextToken = defines.at(insertDefine->macroName).at(insertDefine->tokenNum);
+		auto& currentMacro = defines.at(insertDefine->macroName);
+		auto defineSize = currentMacro.size();
+		auto& nextToken = currentMacro.at(insertDefine->tokenNum);
 
-		if (defineSize == (insertDefine->tokenNum + 1)) { // lastToken
+		if (defineSize <= insertDefine->tokenNum++) { // lastToken
 			insertDefine = std::nullopt;
-			return nextToken;
 		}
-		else {
-			insertDefine->tokenNum++;
-			return nextToken;
-		}
+
+		return nextToken;
 	}
 
+	return std::nullopt;
+}
+
+std::vector<shader_precompiler::lexer::Token> shader_precompiler::precompiler::PrecompilerLexerStream::nextCurrentMacro(shader_precompiler::lexer::Token token) {
+
+	auto createToken = [&](Token::Type type, std::string txt) {
+		return Token(type, txt, token.location);
+	};
+
+	static std::mt19937 gen(std::random_device{}());
+
+	static std::uniform_int_distribution<int> intDist(std::numeric_limits<int>::min(), std::numeric_limits<int>::max());
+	static std::uniform_real_distribution<float> floatDist(std::numeric_limits<float>::min(), std::numeric_limits<float>::max());
+
+	if (defines.find(token.text) != defines.end())
+	{
+		return defines.at(token.text);
+	}
+	if (token.text == "__LINE__") {
+		return { createToken(Token::Type::Number, std::to_string(token.location.line)) };
+	}
+	if (token.text == "__RANDOM_INT__") {
+		return { createToken(Token::Type::Number, std::to_string(intDist(gen))) };
+	}
+	if (token.text == "__RANDOM_FLOAT__") {
+		return { createToken(Token::Type::Number, std::to_string(floatDist(gen))) };
+	}
+	return {};
+}
+
+std::optional<shader_precompiler::lexer::Token> shader_precompiler::precompiler::PrecompilerLexerStream::next() {
+
+	if (auto ret = nextTokenCurrentMacro()) {
+		return *ret;
+	}
 
 	while (true) {
 		const auto lastToken = currentStream().peek();
@@ -43,9 +80,6 @@ std::optional<shader_precompiler::lexer::Token> shader_precompiler::precompiler:
 			if (startLine) {
 				handleDirective(nextToken);
 			}
-			else {
-
-			}
 			startLine = true;
 			continue;
 		}
@@ -57,9 +91,9 @@ std::optional<shader_precompiler::lexer::Token> shader_precompiler::precompiler:
 		else if (lastToken->type == shader_precompiler::lexer::Token::Type::Identifier) {
 			currentStream().get();
 
-			if (defines.find(lastToken->text) != defines.end())
-			{
-				auto defineSize = defines.at(lastToken->text).size();
+			if (auto currentMacro = nextCurrentMacro(*lastToken); !currentMacro.empty()) {
+
+				auto defineSize = currentMacro.size();
 				if (defineSize == 0) {
 					printError(shader_precompiler::Error::Level::INFO, shader_precompiler::Error::ErrorCodes::DELETING_BY_DEFINE, shader_precompiler::Error::makeStore(lastToken->text), *lastToken);
 				}
@@ -68,11 +102,11 @@ std::optional<shader_precompiler::lexer::Token> shader_precompiler::precompiler:
 					insertDefine->macroName = lastToken->text;
 					insertDefine->tokenNum++;
 					startLine = false;
-					return defines.at(lastToken->text).at(0);
+					return currentMacro.at(0);
 				}
 				else {
 					startLine = false;
-					return defines.at(lastToken->text).at(0);
+					return currentMacro.at(0);
 				}
 			}
 			else {

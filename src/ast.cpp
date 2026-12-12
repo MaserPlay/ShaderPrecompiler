@@ -191,7 +191,7 @@ std::unique_ptr<shader_precompiler::ast::nodes::Node> shader_precompiler::ast::A
 
 	if (!thirdToken ||
 		*thirdToken == shader_precompiler::lexer::Token(shader_precompiler::lexer::Token::Type::Symbol, ";")) {
-		return parseVariableInitializationPeriodComma(*thirdToken, std::move(first), std::move(second), std::move(attributes));
+		return parseVariableInitializationPeriodComma(*secondToken, std::move(first), std::move(second), std::move(attributes));
 	}
 
 	if (thirdToken->type == shader_precompiler::lexer::Token::Type::Symbol &&
