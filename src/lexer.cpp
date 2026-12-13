@@ -108,7 +108,7 @@ shader_precompiler::lexer::Token shader_precompiler::lexer::LexerStream::readCom
 shader_precompiler::lexer::Token shader_precompiler::lexer::LexerStream::readNumber(std::string_view prefix) {
 	std::string buffer(prefix);
 	bool wasDot = prefix.find('.') != std::string::npos;
-	bool wasNumber = std::ranges::any_of(buffer, std::isdigit);
+	bool wasNumber = std::ranges::any_of(buffer, [](unsigned char ch) { return std::isdigit(ch) != 0; });
 
 	auto createTkn = [&buffer, this]() {return createToken(Token::Type::Number, buffer); };
 
