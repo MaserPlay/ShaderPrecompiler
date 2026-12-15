@@ -1,6 +1,10 @@
 #include "minimazer.hpp"
 
-#include <string>
+#include "./utils/unique_ptr_casts.hpp"
+
+
+using namespace shader_precompiler::visitors;
+using namespace shader_precompiler::ast::nodes;
 
 static std::string minimizate(std::size_t num) {
 	const std::string letters = "qwertyuiopasdfghjklzxcvbnmQWERTYUIOPASDFGHJKLZXCVBNM";
@@ -16,62 +20,116 @@ static std::string minimizate(std::size_t num) {
     return result;
 }
 
-shader_precompiler::ast::TreeResult shader_precompiler::visitors::MinimazerVisitor::processTree() {
+template<typename N>
+requires std::is_base_of_v<shader_precompiler::ast::nodes::Node, N>
+static void checkAccept(std::unique_ptr<N>& node, MinimazerVisitor& th, shader_precompiler::visitors::MinimazerInfo& info, bool needCheck) {
+    if (needCheck) {
+        if (auto func = dynamic_unique_cast_ptr<shader_precompiler::ast::nodes::Func>(node)) {
+            if (info.checkDeleteFunc(func->declaration->name->name)) {
+                info.deleteFunc(func->declaration->name->name);
+                node = nullptr;
+                func = nullptr;
+            }
+            else {
+                node = std::move(func);
+            }
+        }
+    }
+    if (node) {
+        node->accept(th);
+    }
+}
+static void eraseEmpty(shader_precompiler::ast::TreeResult& vec) {
+    vec.erase(
+        std::remove_if(vec.begin(), vec.end(),
+            [](const auto& p) {
+                return !p;          // эквивалентно p == nullptr
+            }),
+        vec.end()
+    );
+}
+
+shader_precompiler::ast::TreeResult MinimazerVisitor::processTree() {
     auto tree = from.processTree();
 
-    std::vector<std::string> miniTable{};
-
-    this->miniTable = &miniTable;
+    stage = Stage::COLLECTING; // COLLECTING
+    this->miniTable = NULL;
+    insideFunc.reset();
+    info = MinimazerInfo{};
 
     for (auto& t : tree)
     {
         t->accept(*this);
     }
 
-    this->miniTable = NULL;
+    stage = Stage::MINIMAZING; // MINIMAZING
+     
+    std::vector<std::string> miniTable{};
+
+    auto _ = ScopeExit{ [this]() {return this->miniTable = nullptr; } };
+    this->miniTable = &miniTable;
+
+    for (auto& t : tree)
+    {
+        checkAccept(t, *this, info, stage == Stage::MINIMAZING);
+    }
+    eraseEmpty(tree);
 
     return tree;
 }
 
-void shader_precompiler::visitors::MinimazerVisitor::visit(shader_precompiler::ast::nodes::CodeBlock& node){
+void MinimazerVisitor::visit(shader_precompiler::ast::nodes::CodeBlock& node){
 
-    auto baseLevel = this->miniTable;
-    auto miniTable = *this->miniTable;
+    if (stage == Stage::MINIMAZING) {
+        auto baseLevel = this->miniTable;
+        auto miniTable = *this->miniTable; // Need copy
 
-    this->miniTable = &miniTable;
+        auto _ = ScopeExit{ [this, &baseLevel]() {return this->miniTable = baseLevel; } };
+        this->miniTable = &miniTable;
 
-    for(auto& expr : node.expressions)
-    {
-        expr->accept(*this);
+        for (auto& expr : node.expressions)
+        {
+            checkAccept(expr, *this, info, stage == Stage::MINIMAZING);
+        }
+        eraseEmpty(node.expressions);
     }
-
-    this->miniTable = baseLevel;
-}
-void shader_precompiler::visitors::MinimazerVisitor::visit(shader_precompiler::ast::nodes::Identifier& node){
-    auto currentFuncName = std::find(begin(*this->miniTable), end(*this->miniTable), node.name);
-    if (end(*this->miniTable) != currentFuncName) {
-        std::size_t currentFuncNamePosition = (currentFuncName - begin(*this->miniTable));
-
-        node.name = minimizate(currentFuncNamePosition);
+    else {
+        for (auto& expr : node.expressions)
+        {
+            checkAccept(expr, *this, info, stage == Stage::MINIMAZING);
+        }
+        eraseEmpty(node.expressions);
     }
 }
-void shader_precompiler::visitors::MinimazerVisitor::visit(shader_precompiler::ast::nodes::Return& node) {
+void MinimazerVisitor::visit(shader_precompiler::ast::nodes::Identifier& node){
+    if (stage == Stage::MINIMAZING) {
+        auto currentFuncName = std::find(begin(*this->miniTable), end(*this->miniTable), node.name);
+        if (end(*this->miniTable) != currentFuncName) {
+            std::size_t currentFuncNamePosition = (currentFuncName - begin(*this->miniTable));
+
+            node.name = minimizate(currentFuncNamePosition);
+        }
+    }
+}
+void MinimazerVisitor::visit(shader_precompiler::ast::nodes::Return& node) {
     if (node.value) {
         node.value->accept(*this);
     }
 }
-void shader_precompiler::visitors::MinimazerVisitor::visit(shader_precompiler::ast::nodes::Attribute& node){
+void MinimazerVisitor::visit(shader_precompiler::ast::nodes::Attribute& node){
     
 }
-void shader_precompiler::visitors::MinimazerVisitor::visit(shader_precompiler::ast::nodes::VariableInitialization& node){
+void MinimazerVisitor::visit(shader_precompiler::ast::nodes::VariableInitialization& node){
+    if (stage == Stage::MINIMAZING) {
 
-    if (!ast::haveAttribute(node.attributes, "__minimazer_skip")) {
-        (*this->miniTable).push_back(node.name->name);
+        if (!ast::haveAttribute(node.attributes, "__minimazer_skip")) {
+            (*this->miniTable).push_back(node.name->name);
 
-        node.name->name = minimizate((*this->miniTable).size() - 1);
+            node.name->name = minimizate((*this->miniTable).size() - 1);
+        }
     }
 }
-void shader_precompiler::visitors::MinimazerVisitor::visit(shader_precompiler::ast::nodes::IfElse& node) {
+void MinimazerVisitor::visit(shader_precompiler::ast::nodes::IfElse& node) {
     if (node.ifCondition) {
         node.ifCondition->accept(*this);
     }
@@ -82,7 +140,7 @@ void shader_precompiler::visitors::MinimazerVisitor::visit(shader_precompiler::a
         node.thenBranch->accept(*this);
     }
 }
-void shader_precompiler::visitors::MinimazerVisitor::visit(shader_precompiler::ast::nodes::Operator& node) {
+void MinimazerVisitor::visit(shader_precompiler::ast::nodes::Operator& node) {
     if (node.left) {
         node.left->accept(*this);
     }
@@ -90,27 +148,38 @@ void shader_precompiler::visitors::MinimazerVisitor::visit(shader_precompiler::a
         node.right->accept(*this);
     }
 }
-void shader_precompiler::visitors::MinimazerVisitor::visit(shader_precompiler::ast::nodes::FuncDeclaration& node){
+void MinimazerVisitor::visit(shader_precompiler::ast::nodes::FuncDeclaration& node){
 
-    if (node.name->name == "main" &&
-        node.params.empty() &&
-        node.returnType->name == "void") {
+    if (stage == Stage::COLLECTING) {
+        info.addFunc(node.name->name);
+        insideFunc = node.name->name;
+    }
+    if (node.name->name == "main") {
         // MAIN FUNC
     }
     else {
-        if (!ast::haveAttribute(node.attributes, "__minimazer_skip")) {
-            (*this->miniTable).push_back(node.name->name);
+        if (stage == Stage::MINIMAZING) {
+            if (!ast::haveAttribute(node.attributes, "__minimazer_skip")) {
+                (*this->miniTable).push_back(node.name->name);
 
-            node.name->name = minimizate((*this->miniTable).size() - 1);
+                node.name->name = minimizate((*this->miniTable).size() - 1);
+            }
         }
     }
 }
-void shader_precompiler::visitors::MinimazerVisitor::visit(shader_precompiler::ast::nodes::FuncCall& node){
-    auto currentFuncName = std::find(begin(*this->miniTable), end(*this->miniTable), node.name->name);
-    if (end(*this->miniTable) != currentFuncName) {
-        std::size_t currentFuncNamePosition = (currentFuncName - begin(*this->miniTable));
+void MinimazerVisitor::visit(shader_precompiler::ast::nodes::FuncCall& node){
+    if (stage == Stage::MINIMAZING) {
+        auto currentFuncName = std::find(begin(*this->miniTable), end(*this->miniTable), node.name->name);
+        if (end(*this->miniTable) != currentFuncName) {
+            std::size_t currentFuncNamePosition = (currentFuncName - begin(*this->miniTable));
 
-        node.name->name = minimizate(currentFuncNamePosition);
+            node.name->name = minimizate(currentFuncNamePosition);
+        }
+    }
+    if (stage == Stage::COLLECTING) {
+        if (insideFunc) {
+            info.addFuncUsing(*insideFunc, node.name->name);
+        }
     }
 
     for (auto& param : node.params)
@@ -118,10 +187,11 @@ void shader_precompiler::visitors::MinimazerVisitor::visit(shader_precompiler::a
         param->accept(*this);
     }
 }
-void shader_precompiler::visitors::MinimazerVisitor::visit(shader_precompiler::ast::nodes::Func& node){
+void MinimazerVisitor::visit(shader_precompiler::ast::nodes::Func& node){
     node.declaration->accept(*this);
     node.code->accept(*this);
+    insideFunc.reset();
 }
-void shader_precompiler::visitors::MinimazerVisitor::visit(shader_precompiler::ast::nodes::NumberExpr& node){
+void MinimazerVisitor::visit(shader_precompiler::ast::nodes::NumberExpr& node){
     
 }

@@ -191,4 +191,19 @@ namespace shader_precompiler {
 		VERTEX,
 		FRAGMENT
 	};
+
+
+	template<std::invocable Callable>
+	class ScopeExit {
+	public:
+		explicit ScopeExit(Callable call) : call(std::move(call)) {}
+		~ScopeExit() {
+			std::invoke(call);
+		}
+		ScopeExit(const ScopeExit&) = delete;
+		ScopeExit& operator=(const ScopeExit&) = delete;
+
+	private:
+		Callable call;
+	};
 };

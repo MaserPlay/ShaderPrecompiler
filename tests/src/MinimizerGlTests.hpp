@@ -8,14 +8,14 @@
 
 namespace tests::minimaser_glsl {
 
-	using Params = std::pair<std::string, shader_precompiler::ShaderType>;
+	using Params = std::tuple<std::string, shader_precompiler::ShaderType, std::size_t>;
 
 	class MinimazerGlTest : public ::testing::TestWithParam<std::tuple<Params, shader_precompiler::GlVisitor::Type>> {};
 
 	TEST_P(MinimazerGlTest, IsCompilatable) {
 
 		const auto& [params, visitorType] = GetParam();
-		const auto& [code, shaderType] = params;
+		const auto& [code, shaderType, minimazedSize] = params;
 
 		shader_precompiler::PrintDiagnostic pr(shader_precompiler::locales::Locales::ENGLISH);
 		shader_precompiler::CalcDiagnostic da(pr);
@@ -38,6 +38,7 @@ namespace tests::minimaser_glsl {
 		shader_precompiler::Validator validator(da);
 
 		ASSERT_TRUE(validator.checkShader(minmisatedCode, shaderType)) << ::testing::PrintToString(minmisatedCode.str());
+		ASSERT_LE(minmisatedCode.str().size(), minimazedSize);
 	}
 
 	INSTANTIATE_TEST_SUITE_P(
@@ -45,10 +46,26 @@ namespace tests::minimaser_glsl {
 		MinimazerGlTest,
 		testing::Combine(
 			testing::Values(
-				Params("int ofpdsayuasdoahdsa = 1; void dosihaa8ysdgayd8s(){ofpdsayuasdoahdsa = 10100101;} void main(){dosihaa8ysdgayd8s();}", shader_precompiler::ShaderType::FRAGMENT),
-				Params("[[__minimazer_skip]] int ofpdsayuasdoahdsa = 1; [[__minimazer_skip]] void dosihaa8ysdgayd8s(){ofpdsayuasdoahdsa = 10100101;} void main(){dosihaa8ysdgayd8s(); ofpdsayuasdoahdsa = 38658243;}", shader_precompiler::ShaderType::FRAGMENT),
-				Params("int a = 1;void main(){}", shader_precompiler::ShaderType::FRAGMENT),
-				Params("[[__glsl_in]] int a;[[__glsl_out]] float b;[[__glsl_uniform]] int c;[[__glsl_layout_in(0)]] int ausyadgt8asd87ads;void main(){}", shader_precompiler::ShaderType::VERTEX)
+				Params(
+					"int ofpdsayuasdoahdsa = 1; void dosihaa8ysdgayd8s(){ofpdsayuasdoahdsa = 10100101;} void main(){dosihaa8ysdgayd8s();}", 
+					shader_precompiler::ShaderType::FRAGMENT,
+					86
+				),
+				Params(
+					"[[__minimazer_skip]] int ofpdsayuasdoahdsa = 1; [[__minimazer_skip]] void dosihaa8ysdgayd8s(){ofpdsayuasdoahdsa = 10100101;} void main(){dosihaa8ysdgayd8s(); ofpdsayuasdoahdsa = 38658243;}", 
+					shader_precompiler::ShaderType::FRAGMENT,
+					177
+				),
+				Params(
+					"int a = 1;void main(){}", 
+					shader_precompiler::ShaderType::FRAGMENT,
+					177
+				),
+				Params(
+					"[[__glsl_in]] int a;[[__glsl_out]] float b;[[__glsl_uniform]] int c;[[__glsl_layout_in(0)]] int ausyadgt8asd87ads;void main(){}", 
+					shader_precompiler::ShaderType::VERTEX,
+					177
+				)
 			),
 			testing::ValuesIn(magic_enum::enum_values<shader_precompiler::GlVisitor::Type>())
 		)

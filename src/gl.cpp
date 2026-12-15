@@ -270,14 +270,14 @@ void shader_precompiler::GlVisitor::visit(shader_precompiler::ast::nodes::Number
 		result = std::to_chars(
 			buf,
 			buf + sizeof(buf),
-			std::get<0>(node.value),
+			std::get<float>(node.value),
 			std::chars_format::general);
 	}
 	else if (node.value.index() == 1) {
 		result = std::to_chars(
 			buf,
 			buf + sizeof(buf),
-			std::get<1>(node.value));
+			std::get<std::size_t>(node.value));
 	}
 	else {
 		__throw_out_of_range();

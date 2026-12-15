@@ -101,7 +101,7 @@ static void createArgumentApi(argparse::ArgumentParser& program) {
 	input.add_argument("--code", "-c").help("Input by input arg");
 	input.add_argument("--std_cin", "-stdin").help("Input by std::cin").flag();
 
-	auto& output = program.add_mutually_exclusive_group();
+	auto& output = program.add_mutually_exclusive_group(true);
 	output.add_argument("--output_file", "-of").help("Output by writing file");
 	output.add_argument("--std_cout", "-stdout").help("Output by std::cout").flag();
 
