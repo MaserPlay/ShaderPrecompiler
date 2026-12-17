@@ -38,7 +38,7 @@ namespace tests::minimaser_glsl {
 		shader_precompiler::Validator validator(da);
 
 		ASSERT_TRUE(validator.checkShader(minmisatedCode, shaderType)) << ::testing::PrintToString(minmisatedCode.str());
-		ASSERT_LE(minmisatedCode.str().size(), minimazedSize);
+		ASSERT_GE(minimazedSize, minmisatedCode.str().size());
 	}
 
 	INSTANTIATE_TEST_SUITE_P(
@@ -57,9 +57,19 @@ namespace tests::minimaser_glsl {
 					177
 				),
 				Params(
+					"void dosihaa8ysdgayd8s(){} void main(){}",
+					shader_precompiler::ShaderType::FRAGMENT,
+					53
+				),
+				Params(
 					"int a = 1;void main(){}", 
 					shader_precompiler::ShaderType::FRAGMENT,
-					177
+					61
+				),
+				Params(
+					"void a(){}void b(){a();}void main(){}",
+					shader_precompiler::ShaderType::FRAGMENT,
+					53
 				),
 				Params(
 					"[[__glsl_in]] int a;[[__glsl_out]] float b;[[__glsl_uniform]] int c;[[__glsl_layout_in(0)]] int ausyadgt8asd87ads;void main(){}", 

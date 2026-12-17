@@ -25,7 +25,7 @@ requires std::is_base_of_v<shader_precompiler::ast::nodes::Node, N>
 static void checkAccept(std::unique_ptr<N>& node, MinimazerVisitor& th, shader_precompiler::visitors::MinimazerInfo& info, bool needCheck) {
     if (needCheck) {
         if (auto func = dynamic_unique_cast_ptr<shader_precompiler::ast::nodes::Func>(node)) {
-            if (info.checkDeleteFunc(func->declaration->name->name)) {
+            if (info.isUnusedFunc(func->declaration->name->name)) {
                 info.deleteFunc(func->declaration->name->name);
                 node = nullptr;
                 func = nullptr;
@@ -63,6 +63,7 @@ shader_precompiler::ast::TreeResult MinimazerVisitor::processTree() {
     }
 
     stage = Stage::MINIMAZING; // MINIMAZING
+    info.markUnused();
      
     std::vector<std::string> miniTable{};
 

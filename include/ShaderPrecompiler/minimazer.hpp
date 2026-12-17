@@ -9,6 +9,7 @@ namespace shader_precompiler::visitors {
 	struct MinimazerFuncInfo {
 		std::string funcName;
 		std::unordered_set<std::string> usingInFuncs;
+		bool unused = false;
 
 		void tryDeleteInUsings(const std::string& name) {
 			usingInFuncs.erase(name);
@@ -31,28 +32,41 @@ namespace shader_precompiler::visitors {
 			}
 			funcDetails.erase(name);
 		}
-		bool anyUsedThisFunc(const std::string& name) {
-			for (auto& [funcName, func] : funcDetails)
-			{
-				if (func.usingInFuncs.contains(name)) {
-					return true;
-				}
-			}
-			return false;
-		}
-		bool checkDeleteFunc(const std::string& name) {
+		
+		bool isUnusedFunc(const std::string& name) {
 			return funcDetails.contains(name) &&
-				!anyUsedThisFunc(name) &&
-				name != "main";
+				funcDetails.at(name).unused;
 		}
-		std::optional<std::string> getNoUsedFuncName() {
-			for (auto& [funcName, func] : funcDetails)
-			{
-				if (checkDeleteFunc(funcName)) {
-					return funcName;
+		inline void markUnused() {
+			const auto anyUsedFunc = [this](const std::string& name) -> bool {
+				for (auto& [funcName, func] : funcDetails)
+				{
+					if (func.usingInFuncs.contains(name) &&
+						!func.unused) {
+						return true;
+					}
 				}
-			}
-			return std::nullopt;
+				return false;
+			};
+			const auto checkDeleteFunc = [this, &anyUsedFunc](const std::string& name) -> bool {
+				return funcDetails.contains(name) &&
+					(!anyUsedFunc(name) ||
+					funcDetails.at(name).unused) &&
+					name != "main";
+			};
+			const auto setNextUnused = [this, &checkDeleteFunc]() {
+				for (auto& [funcName, func] : funcDetails)
+				{
+					bool futureUnusedMark = checkDeleteFunc(funcName);
+					bool unusedMark = func.unused;
+					if (futureUnusedMark != unusedMark) {
+						func.unused = futureUnusedMark;
+						return true;
+					}
+				}
+				return false;
+			};
+			while(setNextUnused()){}
 		}
 	};
 
